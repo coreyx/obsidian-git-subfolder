@@ -4,6 +4,8 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+## [0.1.0-beta.6] - 2026-12-06
+
 ### Added
 - Optional (off by default) warning when a note inside a managed folder links to a file outside it, since others who get the repository will not have that file: a notice per note when its set of outside links changes, a list in the view, and a per-folder "Don't warn for this folder".
 - After a pull that moves or renames files, a read-only "Links need attention" check lists links that stopped working, links that now point at a different note, and links to removed files, for wikilinks and Markdown links. Canvas files that mention moved files are listed.

@@ -22,7 +22,7 @@ A TypeScript plugin skeleton builds, and every Git call goes through one guarded
     3. Pin dependency versions from the registry. Confirm `npm run build` produces `main.js`.
     4. Add a Vitest config and one passing smoke test.
 
-- [ ] **TASK-2: Git runner, queue, log and errors**
+- [x] **TASK-2: Git runner, queue, log and errors**
   - **Associated Acceptance Criteria**: none (infrastructure used by every later task; behavior is checked through 9.1 to 9.5, 11.2 and 14.9)
   - **Concrete Steps**:
     1. Implement `git/runner.ts`: `execFile` with argument arrays, the environment from design D11, `AbortSignal`, stdin support, timeouts, and process-tree kill on Windows and POSIX. Load Node modules lazily.

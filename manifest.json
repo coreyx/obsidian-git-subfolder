@@ -1,0 +1,10 @@
+{
+  "id": "git-subfolder",
+  "name": "Git Subfolder",
+  "version": "0.1.0-beta.1",
+  "minAppVersion": "1.5.0",
+  "description": "Manage vault folders that are their own Git repositories (independent, submodule or subtree), and sync them with a remote.",
+  "author": "coreyx",
+  "authorUrl": "https://github.com/coreyx",
+  "isDesktopOnly": true
+}

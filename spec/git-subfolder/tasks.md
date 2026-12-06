@@ -14,7 +14,7 @@ Testing follows the full-tier standard: Vitest against real temporary Git reposi
 
 A TypeScript plugin skeleton builds, and every Git call goes through one guarded, serialized, logged runner with a real-repository test harness.
 
-- [ ] **TASK-1: Project skeleton and build**
+- [x] **TASK-1: Project skeleton and build**
   - **Associated Acceptance Criteria**: `1.5`
   - **Concrete Steps**:
     1. Create `package.json`, `tsconfig.json` (strict), `esbuild.config.mjs`, `manifest.json` (id `git-subfolder`, name "Git Subfolder", version `0.1.0-beta.1`, `minAppVersion`, `isDesktopOnly: true`, description, author), `versions.json`, `styles.css`, `.gitignore`.

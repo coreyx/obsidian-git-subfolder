@@ -46,6 +46,8 @@ export class Core {
   ogit: OgitProbe = { enabled: false };
   /** Submodules registered in the vault repository but not yet listed in the plugin. */
   discovered: string[] = [];
+  /** Set by the interface: counts from the last link check. */
+  linkCounts?: () => { broken: number; retargeted: number; removed: number; canvases: number };
   private running = false;
 
   /** @param host Vault location, settings and callbacks. */
@@ -162,7 +164,7 @@ export class Core {
   diagnostics(): string {
     return buildDiagnostics({
       pluginVersion: this.host.pluginVersion, env: this.env, ogit: this.ogit, settings: this.host.settings,
-      snapshots: this.store.all(), homePath: homedir(), secretIsSet: (id) => !!this.host.getSecret?.(id),
+      snapshots: this.store.all(), homePath: homedir(), secretIsSet: (id) => !!this.host.getSecret?.(id), linkCounts: this.linkCounts?.(),
     });
   }
 

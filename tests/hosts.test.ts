@@ -75,6 +75,11 @@ describe("settings with servers", () => {
     expect(s).toMatchObject({ showPullRequests: false, ghPath: "", customHosts: [] });
   });
 
+  it("default to checking links read-only, and never to editing them", () => {
+    expect(normalizeSettings(undefined)).toMatchObject({ checkLinksAfterPull: true, fixLinksInFolder: false, fixLinksAutomatically: false });
+    expect(normalizeSettings({ checkLinksAfterPull: "yes" }).checkLinksAfterPull).toBe(true);
+  });
+
   it("keep the terminal program empty by default, and ignore a value that is not text", () => {
     expect(normalizeSettings(undefined).terminalPath).toBe("");
     expect(normalizeSettings({ terminalPath: "wezterm" }).terminalPath).toBe("wezterm");

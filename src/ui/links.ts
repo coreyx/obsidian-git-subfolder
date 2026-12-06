@@ -57,6 +57,25 @@ export class LinkWatcher {
     return this.reports.get(folderId);
   }
 
+  /** Totals over every folder's report: numbers only, for diagnostics. */
+  counts(): { broken: number; retargeted: number; removed: number; canvases: number } {
+    const c = { broken: 0, retargeted: 0, removed: 0, canvases: 0 };
+    for (const r of this.reports.values()) {
+      c.canvases += r.canvases.length;
+      for (const p of r.problems) c[p.kind] += 1;
+    }
+    return c;
+  }
+
+  /** Opens a note at a link, so the user lands where the problem is. */
+  async openAt(source: string, offset: number): Promise<void> {
+    const file = this.app.vault.getAbstractFileByPath(source);
+    if (!(file instanceof TFile)) return;
+    let line = 0;
+    if (offset > 0) line = (await this.app.vault.cachedRead(file)).slice(0, offset).split("\n").length - 1;
+    await this.app.workspace.getLeaf("tab").openFile(file, { eState: { line } });
+  }
+
   /** Forgets a report once the user has dealt with it or dismissed it. */
   clear(folderId: string): void {
     if (this.reports.delete(folderId)) this.core.store.notify();

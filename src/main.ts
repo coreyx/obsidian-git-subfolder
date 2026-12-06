@@ -46,8 +46,9 @@ export default class GitSubfolderPlugin extends Plugin implements Openers {
     this.actions = new Actions(this.app, this.core, this);
     this.links = new LinkWatcher(this.app, this.core);
     this.core.store.pullHooks = this.links.hooks();
+    this.core.linkCounts = () => this.links.counts();
 
-    this.registerView(VIEW_TYPE, (leaf) => new GitSubfolderView(leaf, this.core, this.actions));
+    this.registerView(VIEW_TYPE, (leaf) => new GitSubfolderView(leaf, this.core, this.actions, this.links));
     this.addSettingTab(new GitSubfolderSettingTab(this.app, this));
     this.registerRibbon();
     this.registerCommands();

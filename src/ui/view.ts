@@ -12,6 +12,7 @@ import { UserError } from "../git/errors";
 import type { Actions } from "./actions";
 import { badge, banner, button, changeLabel, changeLetter, disabledLink, externalLink, modeLabel, relativeTime, renderDiff } from "./components";
 import { confirmDialog } from "./confirm";
+import type { LinkWatcher } from "./links";
 
 /** Identifier Obsidian uses for the view. */
 export const VIEW_TYPE = "git-subfolder-view";
@@ -30,7 +31,7 @@ export class GitSubfolderView extends ItemView {
   private frame = 0;
 
   /** @param leaf Workspace leaf. @param core Git services. @param actions User actions. */
-  constructor(leaf: WorkspaceLeaf, private readonly core: Core, private readonly actions: Actions) {
+  constructor(leaf: WorkspaceLeaf, private readonly core: Core, private readonly actions: Actions, private readonly links: LinkWatcher) {
     super(leaf);
   }
 
@@ -201,6 +202,7 @@ export class GitSubfolderView extends ItemView {
     if (st?.conflicts.length) {
       banner(area, "error", `Merge conflicts in ${st.conflicts.length} file(s): ${st.conflicts.map((c) => c.path).join(", ")}. Resolve them in your editor, then stage and commit, or abort the merge.`, [{ text: "Abort merge", icon: "undo", onClick: () => this.abortMerge(snap) }]);
     }
+    this.renderLinkReport(el, snap);
     if (st) this.renderBranchLine(el, snap);
     this.renderRemoteLine(el, snap);
     this.renderLatestCommits(el, snap);
@@ -318,6 +320,36 @@ export class GitSubfolderView extends ItemView {
       }
     }
     if (view.at) card.createEl("p", { cls: "gsf-dim gsf-prs-when", text: `Checked ${relativeTime(Math.floor(view.at / 1000))}.` });
+  }
+
+  /** After a pull that moved files: links that stopped working or now point at another note. Read-only. */
+  private renderLinkReport(el: HTMLElement, snap: FolderSnapshot): void {
+    const report = this.links.report(snap.id);
+    if (!report) return;
+    const card = el.createDiv({ cls: "gsf-card gsf-links" });
+    const head = card.createDiv({ cls: "gsf-prs-head" });
+    head.createEl("h4", { text: "Links need attention" });
+    button(head, { icon: "x", label: "Dismiss the link report", onClick: () => this.links.clear(snap.id) });
+    if (report.skipped) {
+      card.createEl("p", { text: `This pull moved ${report.skipped} files, too many to check. Check your links by hand.` });
+      return;
+    }
+    const count = (k: string): number => report.problems.filter((p) => p.kind === k).length;
+    const parts = [
+      count("broken") && `${count("broken")} no longer work`,
+      count("retargeted") && `${count("retargeted")} now point at a different note`,
+      count("removed") && `${count("removed")} point at a file the pull removed`,
+    ].filter(Boolean);
+    if (parts.length) card.createEl("p", { text: `The last pull moved files, and ${parts.join(", ")}.` });
+    const list = card.createEl("ul", { cls: "gsf-pr-list" });
+    for (const p of report.problems.slice(0, 40)) {
+      const li = list.createEl("li", { cls: "gsf-pr" });
+      const what = p.kind === "broken" ? "no longer works" : p.kind === "retargeted" ? `now points at ${p.nowPoints}` : "its file was removed";
+      button(li, { text: `${p.ref.source}: ${p.ref.original}`, cls: "gsf-file-btn", label: `Open ${p.ref.source} at this link`, onClick: () => this.links.openAt(p.ref.source, p.ref.start) });
+      li.createDiv({ cls: "gsf-pr-meta gsf-dim", text: what });
+    }
+    if (report.problems.length > 40) card.createEl("p", { cls: "gsf-dim", text: `And ${report.problems.length - 40} more.` });
+    if (report.canvases.length > 0) card.createEl("p", { cls: "gsf-dim", text: `Canvas files that mention a moved file (they are not edited): ${report.canvases.join(", ")}.` });
   }
 
   /** Asks what kind of server an unlisted host is, then adds it to the settings. */

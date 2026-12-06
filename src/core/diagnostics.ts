@@ -11,6 +11,8 @@ export interface DiagnosticsInput {
   ogit: OgitProbe;
   settings: PluginSettings;
   snapshots: readonly FolderSnapshot[];
+  /** Counts from the last link check, with no note names. */
+  linkCounts?: { broken: number; retargeted: number; removed: number; canvases: number };
   /** Whether a named secret holds a value. The value itself is never read into the report. */
   secretIsSet?: (id: string) => boolean;
   /** Home directory, masked as `~`. */
@@ -35,6 +37,7 @@ export function buildDiagnostics(input: DiagnosticsInput): string {
     `Pull requests: ${settings.showPullRequests ? "on" : "off"}`,
     // Server names are left out on purpose: a report may be pasted somewhere public.
     ...settings.customHosts.map((h, i) => `Server ${i + 1}: ${h.kind}${h.kind === "forgejo" ? `, token ${h.tokenSecretId && input.secretIsSet?.(h.tokenSecretId) ? "set" : "not set"}` : ""}`),
+    `Link check after a pull: ${settings.checkLinksAfterPull ? "on" : "off"}${input.linkCounts ? `; last result: ${input.linkCounts.broken} broken, ${input.linkCounts.retargeted} redirected, ${input.linkCounts.removed} removed, ${input.linkCounts.canvases} canvases` : ""}`,
     `Folders (${settings.folders.length}):`,
   ];
   for (const f of settings.folders) {

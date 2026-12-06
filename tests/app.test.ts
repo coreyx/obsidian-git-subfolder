@@ -120,4 +120,11 @@ describe("diagnostics (11.4)", () => {
       expect(text).not.toContain("my-forge-token");
     }
   });
+
+  it("reports the link check as numbers only, with no note names (link-repair TASK-5)", async () => {
+    const { c, settings } = await core();
+    const text = buildDiagnostics({ pluginVersion: "1", env: c.env, ogit: c.ogit, settings, snapshots: [], linkCounts: { broken: 2, retargeted: 1, removed: 0, canvases: 3 } });
+    expect(text).toContain("Link check after a pull: on; last result: 2 broken, 1 redirected, 0 removed, 3 canvases");
+    expect(buildDiagnostics({ pluginVersion: "1", env: c.env, ogit: c.ogit, settings, snapshots: [] })).toContain("Link check after a pull: on");
+  });
 });

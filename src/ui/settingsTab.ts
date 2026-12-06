@@ -47,6 +47,8 @@ export class GitSubfolderSettingTab extends PluginSettingTab {
       .addText((t) => t.setValue(String(s.refreshSeconds)).onChange(async (v) => { const n = Number(v); if (Number.isFinite(n) && n >= 0) { s.refreshSeconds = n; await save(); } }));
     new Setting(el).setName("Terminal program").setDesc("Opened in a folder by Open in terminal. Leave empty to use Windows Terminal or PowerShell on Windows, Terminal on macOS, or the first terminal found on Linux. A program you set is started with the folder as its working directory and nothing else.")
       .addText((t) => t.setPlaceholder("Automatic").setValue(s.terminalPath).onChange(async (v) => { s.terminalPath = v.trim(); await save(); }));
+    new Setting(el).setName("Check links after a pull moves files").setDesc("Read-only. When a pull moves or renames files, lists notes whose links stopped working or now point at a different note. Obsidian does not update links for files moved outside it.")
+      .addToggle((t) => t.setValue(s.checkLinksAfterPull).onChange(async (v) => { s.checkLinksAfterPull = v; await save(); }));
     new Setting(el).setName("Show a status-bar item").setDesc("Shows the active folder’s state. Click it to sync.")
       .addToggle((t) => t.setValue(s.statusBar).onChange(async (v) => { s.statusBar = v; await save(); }));
 

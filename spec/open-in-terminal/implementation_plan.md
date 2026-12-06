@@ -28,10 +28,10 @@ Adds **Open in terminal** to the "…" menu, directly below "Show folder in syst
 ### View and settings
 
 #### [MODIFY] `src/ui/actions.ts`, `src/ui/view.ts`, `src/settings.ts`, `src/ui/settingsTab.ts`
-- [ ] **TASK-2:** Add `Actions.openTerminal(snap)`: check the folder with `folderAbsPath`, start the terminal detached with `spawn` (no shell, `cwd` set to the folder, errors reported in a notice, no waiting). Add the "Open in terminal" menu item (icon `terminal`) below "Show folder in system explorer", and a "Terminal program" text setting (empty means automatic).
+- [x] **TASK-2:** Add `Actions.openTerminal(snap)`: check the folder with `folderAbsPath`, start the terminal detached with `spawn` (no shell, `cwd` set to the folder, errors reported in a notice, no waiting). Add the "Open in terminal" menu item (icon `terminal`) below "Show folder in system explorer", and a "Terminal program" text setting (empty means automatic).
 
 #### [MODIFY] `README.md`, `CHANGELOG.md`
-- [ ] **TASK-3:** Document the menu item and the setting; add a CHANGELOG entry under Unreleased.
+- [x] **TASK-3:** Document the menu item and the setting; add a CHANGELOG entry under Unreleased.
 
 ## Verification Plan
 

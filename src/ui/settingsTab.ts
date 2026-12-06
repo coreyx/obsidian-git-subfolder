@@ -45,6 +45,8 @@ export class GitSubfolderSettingTab extends PluginSettingTab {
     new Setting(el).setName("Confirm before discarding changes").addToggle((t) => t.setValue(s.confirmRisky).onChange(async (v) => { s.confirmRisky = v; await save(); }));
     new Setting(el).setName("Refresh status every").setDesc("Seconds. Changes in the vault refresh immediately; this catches changes made outside Obsidian. Takes effect after restarting Obsidian.")
       .addText((t) => t.setValue(String(s.refreshSeconds)).onChange(async (v) => { const n = Number(v); if (Number.isFinite(n) && n >= 0) { s.refreshSeconds = n; await save(); } }));
+    new Setting(el).setName("Terminal program").setDesc("Opened in a folder by Open in terminal. Leave empty to use Windows Terminal or PowerShell on Windows, Terminal on macOS, or the first terminal found on Linux. A program you set is started with the folder as its working directory and nothing else.")
+      .addText((t) => t.setPlaceholder("Automatic").setValue(s.terminalPath).onChange(async (v) => { s.terminalPath = v.trim(); await save(); }));
     new Setting(el).setName("Show a status-bar item").setDesc("Shows the active folder’s state. Click it to sync.")
       .addToggle((t) => t.setValue(s.statusBar).onChange(async (v) => { s.statusBar = v; await save(); }));
 

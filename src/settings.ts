@@ -86,6 +86,8 @@ export interface PluginSettings {
   showPullRequests: boolean;
   /** Path to the GitHub CLI; empty means find it. */
   ghPath: string;
+  /** Program that opens a terminal in a folder; empty means choose one for the system. */
+  terminalPath: string;
   /** Servers beyond the built-in hosts. */
   customHosts: CustomHost[];
   folders: ManagedFolder[];
@@ -110,6 +112,7 @@ export const DEFAULT_SETTINGS: PluginSettings = {
   autoUpdatePointer: false,
   showPullRequests: false,
   ghPath: "",
+  terminalPath: "",
   customHosts: [],
   folders: [],
 };
@@ -197,6 +200,7 @@ export function normalizeSettings(raw: unknown): PluginSettings {
     autoUpdatePointer: pick(raw.autoUpdatePointer, d.autoUpdatePointer, bool),
     showPullRequests: pick(raw.showPullRequests, d.showPullRequests, bool),
     ghPath: pick(raw.ghPath, d.ghPath, str),
+    terminalPath: pick(raw.terminalPath, d.terminalPath, str),
     customHosts,
     folders,
   };

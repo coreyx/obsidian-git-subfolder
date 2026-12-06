@@ -75,6 +75,12 @@ describe("settings with servers", () => {
     expect(s).toMatchObject({ showPullRequests: false, ghPath: "", customHosts: [] });
   });
 
+  it("keep the terminal program empty by default, and ignore a value that is not text", () => {
+    expect(normalizeSettings(undefined).terminalPath).toBe("");
+    expect(normalizeSettings({ terminalPath: "wezterm" }).terminalPath).toBe("wezterm");
+    expect(normalizeSettings({ terminalPath: 5 }).terminalPath).toBe("");
+  });
+
   it("keep an older settings file working with no migration", () => {
     const s = normalizeSettings({ schemaVersion: 1, gitPath: "git", folders: [] });
     expect(s.customHosts).toEqual([]);

@@ -4,6 +4,9 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added
+- "Open in terminal" in the "…" menu, with a Terminal program setting.
+
 ## [0.1.0-beta.4]
 
 ### Added

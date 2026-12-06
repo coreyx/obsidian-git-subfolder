@@ -1,9 +1,11 @@
+import { spawn } from "node:child_process";
 import { shell } from "electron";
 import { Notice, TFile, type App, TFolder } from "obsidian";
 import type { Core } from "../app";
 import { describeError, type FolderSnapshot } from "../core/store";
 import { renderCommitMessage } from "../core/commitMessage";
 import { folderAbsPath } from "../core/openTargets";
+import { onPath, terminalCommand } from "../core/terminal";
 import { GitError } from "../git/errors";
 
 /** Things the interface can open; implemented by the plugin so views stay decoupled from wizards. */
@@ -35,6 +37,31 @@ export class Actions {
     // openPath reports a failure as text instead of throwing.
     const problem = await shell.openPath(abs);
     if (problem) new Notice(`Could not open the folder: ${problem}`, 8000);
+  }
+
+  /**
+   * Opens a terminal in a folder. Starts only the terminal program, detached, with the
+   * folder as its working directory: no shell, and the folder is never in a command line.
+   */
+  openTerminal(snap: FolderSnapshot): void {
+    const abs = folderAbsPath(this.core.host.vaultAbs, snap.folder.path);
+    if (!abs) {
+      new Notice("That folder is outside the vault, so no terminal was opened.");
+      return;
+    }
+    const cmd = terminalCommand(process.platform, this.core.host.settings.terminalPath, (p) => onPath(p));
+    if (!cmd) {
+      new Notice("No terminal program was found. Set one in the plugin's settings.", 8000);
+      return;
+    }
+    try {
+      const child = spawn(cmd.program, cmd.args, { cwd: abs, detached: true, stdio: "ignore", shell: false });
+      // A program that does not exist is reported through this event, not by throwing.
+      child.once("error", (e) => new Notice(`Could not start ${cmd.program}: ${e.message}`, 8000));
+      child.unref();
+    } catch (e) {
+      new Notice(`Could not start ${cmd.program}: ${e instanceof Error ? e.message : String(e)}`, 8000);
+    }
   }
 
   /** Opens a note of the vault in Obsidian, by its vault-relative path. */

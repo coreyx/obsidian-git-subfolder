@@ -132,6 +132,7 @@ export class GitSubfolderView extends ItemView {
     menu.addItem((i) => i.setTitle("Set up another folder…").setIcon("folder-plus").onClick(() => this.actions.open.openSetup()));
     if (snap) {
       menu.addItem((i) => i.setTitle("Show folder in system explorer").setIcon("folder-open").onClick(() => void this.actions.showFolder(snap)));
+      menu.addItem((i) => i.setTitle("Open in terminal").setIcon("terminal").onClick(() => this.actions.openTerminal(snap)));
       menu.addItem((i) => i.setTitle("Finish, or stop managing, this folder…").setIcon("flag").onClick(() => this.actions.open.openFinish(snap.id)));
       const svc = this.core.store.services(snap.folder, snap.state);
       if (svc.repo) menu.addItem((i) => i.setTitle("Switch branch…").setIcon("git-branch").onClick(() => void this.pickBranch(snap, { x: ev.clientX, y: ev.clientY })));

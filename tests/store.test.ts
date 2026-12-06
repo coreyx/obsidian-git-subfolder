@@ -263,3 +263,78 @@ describe.skipIf(!hasSubtree)("Sync for a subtree folder", () => {
     await expect(store.sync(id)).rejects.toThrow(/clean vault repository/);
   });
 });
+
+describe("Remote links and latest commits (TASK-7)", () => {
+  it("gives an unknown server's folder its commits but no web links", async () => {
+    const v = await vaultWith(["Agent"]);
+    const snap = v.store.snapshot(v.folders.Agent!.id)!;
+    expect(snap.links?.name).toBe("origin");
+    expect(snap.links?.parsed).toBeUndefined();
+    expect(snap.latest?.local).toMatchObject({ pushed: true });
+    expect(snap.latest?.remote?.sha).toBe(snap.latest?.local?.sha);
+  });
+
+  it("builds web details for a known server, and for one the user listed", async () => {
+    const v = await vaultWith(["Agent"]);
+    const id = v.folders.Agent!.id;
+    git(v.folders.Agent!.dir, "remote", "set-url", "origin", "https://alice:s3cret-token@github.com/octo/demo.git");
+    await v.store.refresh(id);
+    const known = v.store.snapshot(id)!;
+    expect(known.links?.parsed).toMatchObject({ kind: "github", path: "octo/demo" });
+    expect(known.links?.url).toBe("https://github.com/octo/demo.git");
+    expect(JSON.stringify(known.links)).not.toContain("s3cret");
+
+    git(v.folders.Agent!.dir, "remote", "set-url", "origin", "git@git.example.com:me/notes.git");
+    await v.store.refresh(id);
+    expect(v.store.snapshot(id)!.links?.parsed).toBeUndefined();
+    v.settings.customHosts.push({ host: "git.example.com", kind: "forgejo" });
+    await v.store.refresh(id);
+    expect(v.store.snapshot(id)!.links?.parsed).toMatchObject({ kind: "forgejo", path: "me/notes" });
+  });
+
+  it("flags a local commit that has not been pushed", async () => {
+    const v = await vaultWith(["Agent"]);
+    const id = v.folders.Agent!.id;
+    write(join(v.folders.Agent!.dir, "new.md"), "x\n");
+    git(v.folders.Agent!.dir, "add", "-A");
+    git(v.folders.Agent!.dir, "commit", "-q", "-m", "mine");
+    await v.store.refresh(id);
+    expect(v.store.snapshot(id)!.latest?.local).toMatchObject({ subject: "mine", pushed: false });
+  });
+
+  it("leaves both empty, without an error, when the folder has no remote", async () => {
+    const v = await vaultWith(["Agent"]);
+    const id = v.folders.Agent!.id;
+    git(v.folders.Agent!.dir, "remote", "remove", "origin");
+    await v.store.refresh(id);
+    const snap = v.store.snapshot(id)!;
+    expect(snap.links).toBeUndefined();
+    expect(snap.error).toBeUndefined();
+    expect(snap.latest?.local).toMatchObject({ pushed: false });
+  });
+});
+
+describe.skipIf(!hasSubtree)("Remote links for a subtree (TASK-7)", () => {
+  it("uses the recorded remote and last-seen commit, with no local commit line", async () => {
+    sb = new Sandbox();
+    const { root, vault } = sb.parent();
+    const remote = sb.remote();
+    sb.seeded(remote, "agent", { "a.md": "x\n" });
+    git(root, "subtree", "add", "--prefix=Agent", remote, "main", "--squash", "-m", "add");
+    const settings = normalizeSettings({ ...DEFAULT_SETTINGS, folders: [] });
+    const registry = new FolderRegistry(settings, async () => undefined);
+    const f = await registry.add("Agent", "subtree", { subtree: { remote: "https://github.com/octo/demo.git", branch: "main", squash: true, lastRemoteSha: "0123456789abcdef0123456789abcdef01234567" } });
+    // A hand-edited settings file could still hold credentials, so the store must not pass them on.
+    f.subtree!.remote = "https://alice:tok-123@github.com/octo/demo.git";
+    const runner = makeRunner();
+    const env: EnvState = await detectEnvironment({ runner, vaultAbs: vault });
+    const store = new FolderStore({ runner, queue: new RepoQueue(), getEnv: () => env, settings, registry, lockWaitMs: 20, scheduler: { setInterval: () => 1, clearInterval: () => undefined } });
+    await store.refresh();
+    const snap = store.snapshot(f.id)!;
+    expect(snap.links?.parsed).toMatchObject({ kind: "github", path: "octo/demo" });
+    expect(snap.links?.url).toBe("https://github.com/octo/demo.git");
+    expect(JSON.stringify([snap.links, snap.latest])).not.toContain("tok-123");
+    expect(snap.latest?.local).toBeUndefined();
+    expect(snap.latest?.remote).toMatchObject({ sha: "0123456789abcdef0123456789abcdef01234567", shortSha: "0123456" });
+  });
+});

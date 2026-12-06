@@ -1,13 +1,15 @@
 import { GitError, UserError, explain } from "../git/errors";
 import { ParentGuard } from "../git/guard";
+import { redact } from "../git/log";
 import type { RepoQueue } from "../git/queue";
 import type { GitRunner } from "../git/runner";
 import type { ManagedFolder, PluginSettings } from "../settings";
+import { parseRemote, type ParsedRemote } from "./remoteLinks";
 import { classifyFolder, type FolderState } from "./classify";
 import type { EnvState } from "./detect";
 import { absFromVault, repoRel, type PathModel } from "./paths";
 import type { FolderRegistry } from "./registry";
-import { NestedRepo, type Incoming, type RepoStatus } from "./repo";
+import { NestedRepo, type Incoming, type LatestCommits, type RepoStatus } from "./repo";
 import { SubmoduleOps, UnpushedPointerError, type PointerStatus } from "./submodule";
 import { ParentScopedRepo, SubtreeOps, type PullReadiness } from "./subtree";
 import { summarize, syncRepo, type SyncResult } from "./sync";
@@ -24,10 +26,24 @@ export interface FolderSnapshot {
   /** Commits waiting on the remote (for a subtree: 1 when the remote moved, otherwise 0). */
   behind: number;
   ahead: number;
+  /** Where the folder's remote lives on the web, when the plugin knows how to link to it. */
+  links?: RemoteInfo;
+  /** The folder's current commit and the remote's latest, for the view. */
+  latest?: LatestCommits;
   /** A readable problem, shown instead of the data above. */
   error?: string;
   busy?: "refresh" | "fetch" | "sync";
   refreshedAt?: number;
+}
+
+/** A folder's remote: its cleaned address, and its web form when the server is known. */
+export interface RemoteInfo {
+  /** The remote's name (`origin`), when the folder is its own repository. */
+  name?: string;
+  /** The address without credentials. */
+  url: string;
+  /** Present only for servers the plugin knows (built in or listed in settings). */
+  parsed?: ParsedRemote;
 }
 
 /** Outcome of syncing one folder as part of "sync all". */
@@ -190,6 +206,7 @@ export class FolderStore {
         snap.ahead = snap.status.branch.ahead;
         if (snap.behind > 0) snap.incoming = await svc.repo.incoming();
         if (svc.submodule) snap.pointer = await svc.submodule.pointerStatus(true);
+        await this.readRemoteInfo(snap, svc.repo);
       } else if (svc.parentRepo) {
         snap.status = await svc.parentRepo.status();
         if (svc.subtree) {
@@ -197,6 +214,7 @@ export class FolderStore {
           snap.subtree = { readiness, remoteMoved, unpushed };
           snap.behind = remoteMoved === true ? 1 : 0;
           snap.ahead = typeof unpushed === "number" ? unpushed : 0;
+          this.readSubtreeRemote(snap, folder);
         }
       } else if (snap.state.kind === "submodule" && snap.state.nested?.initialized === false) {
         snap.error = "This submodule is not checked out yet. Use Initialize / sync.";
@@ -206,6 +224,31 @@ export class FolderStore {
     }
     snap.refreshedAt = Date.now();
     this.snapshots.set(folder.id, snap);
+  }
+
+  /**
+   * Fills in the remote's web details and the two latest commits. This is only
+   * decoration for the view, so a failure leaves the fields empty rather than
+   * turning into an error banner.
+   */
+  private async readRemoteInfo(snap: FolderSnapshot, repo: NestedRepo): Promise<void> {
+    try {
+      const tracked = await repo.trackedRemote();
+      if (tracked) snap.links = { name: tracked.name, url: tracked.url, parsed: parseRemote(tracked.url, this.deps.settings) };
+      snap.latest = await repo.latestCommits(tracked?.name);
+    } catch {
+      snap.links = undefined;
+      snap.latest = undefined;
+    }
+  }
+
+  /** A subtree has no repository of its own: only the recorded remote and last-seen commit are known. */
+  private readSubtreeRemote(snap: FolderSnapshot, folder: ManagedFolder): void {
+    const rec = folder.subtree;
+    if (!rec?.remote) return;
+    const url = redact(rec.remote);
+    snap.links = { url, parsed: parseRemote(url, this.deps.settings) };
+    if (rec.lastRemoteSha) snap.latest = { remote: { sha: rec.lastRemoteSha, shortSha: rec.lastRemoteSha.slice(0, 7), author: "", time: 0, subject: "" } };
   }
 
   private setBusy(id: string, busy: FolderSnapshot["busy"]): void {

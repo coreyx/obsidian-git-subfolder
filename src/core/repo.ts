@@ -373,8 +373,9 @@ export class NestedRepo {
    * branch. The remote side is what the last fetch saw, not a live answer.
    * `pushed` says whether any of the tracked remote's branches contains the
    * current commit, which is when its page exists on the server.
+   * @param trackedName The tracked remote's name when the caller already has it, to save a lookup.
    */
-  async latestCommits(): Promise<LatestCommits> {
+  async latestCommits(trackedName?: string): Promise<LatestCommits> {
     const line = (out: string): CommitLine | undefined => {
       const c = parseLog(out)[0];
       return c ? { ...c, shortSha: c.sha.slice(0, 7) } : undefined;
@@ -384,10 +385,10 @@ export class NestedRepo {
     const upstream = await this.read(["log", "-1", `--format=${LOG_FORMAT}`, "@{upstream}"], { allowFailure: true });
     const remote = upstream.code === 0 ? line(upstream.stdout) : undefined;
     if (!local) return { remote };
-    const tracked = await this.trackedRemote();
+    const name = trackedName ?? (await this.trackedRemote())?.name;
     let pushed = false;
-    if (tracked) {
-      const contains = await this.read(["branch", "-r", "--contains", local.sha, "--list", `${tracked.name}/*`], { allowFailure: true });
+    if (name) {
+      const contains = await this.read(["branch", "-r", "--contains", local.sha, "--list", `${name}/*`], { allowFailure: true });
       pushed = contains.code === 0 && contains.stdout.trim().length > 0;
     }
     return { local: { ...local, pushed }, remote };

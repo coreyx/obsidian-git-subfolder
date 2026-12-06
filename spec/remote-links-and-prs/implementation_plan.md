@@ -56,7 +56,7 @@ None at this time. The one decision with an alternative, the minimum Obsidian ve
 
 #### [NEW] `src/core/remoteLinks.ts`
 - [x] **TASK-3:** `parseRemote(url, settings)`: recognise `https://`, `ssh://` and `git@host:owner/repo(.git)` forms, including a port, strip any `user:password@`, and resolve the host through `resolveHost`. Returns `{ kind, host, path, webBase }`, or `undefined` for an unlisted host. GitLab group paths with several segments are kept whole.
-- [ ] **TASK-4:** `remoteUrlFor`, `branchUrlFor`, `commitUrlFor` and `pullUrlFor` per kind: GitHub `/tree/<branch>`, `/commit/<sha>`; GitLab `/-/tree/`, `/-/commit/`; Bitbucket `/src/<branch>`, `/commits/<sha>`; Forgejo `/src/branch/<branch>`, `/commit/<sha>`, `/pulls/<n>`. Branch names are encoded one segment at a time so `feature/x` keeps its slash. Only `https:` addresses are produced.
+- [x] **TASK-4:** `remoteUrlFor`, `branchUrlFor`, `commitUrlFor` and `pullUrlFor` per kind: GitHub `/tree/<branch>`, `/commit/<sha>`; GitLab `/-/tree/`, `/-/commit/`; Bitbucket `/src/<branch>`, `/commits/<sha>`; Forgejo `/src/branch/<branch>`, `/commit/<sha>`, `/pulls/<n>`. Branch names are encoded one segment at a time so `feature/x` keeps its slash. Only `https:` addresses are produced.
 
 ### Reading the data from Git
 

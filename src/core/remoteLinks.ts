@@ -85,3 +85,61 @@ export function parseRemote(url: string, settings: Pick<PluginSettings, "customH
 
   return { kind: host.kind, host: host.host, path: segments.join("/"), webBase, tokenSecretId: host.tokenSecretId };
 }
+
+/** Encodes a branch name one segment at a time, so `feature/x` keeps its slash and odd characters are escaped. */
+function encodeRef(ref: string): string {
+  return ref.split("/").map(encodeURIComponent).join("/");
+}
+
+/** The repository's own address, `<web>/<path>`. */
+function repoBase(r: ParsedRemote): string {
+  return `${r.webBase}/${r.path.split("/").map(encodeURIComponent).join("/")}`;
+}
+
+/** Web address of the repository. */
+export function remoteUrlFor(r: ParsedRemote): string {
+  return repoBase(r);
+}
+
+/**
+ * Web address of a branch.
+ * @returns `undefined` for an empty branch name or one with a path-escape (`..`).
+ */
+export function branchUrlFor(r: ParsedRemote, branch: string): string | undefined {
+  if (!branch || branch.split("/").some((s) => s === "" || s === "." || s === "..")) return undefined;
+  const ref = encodeRef(branch);
+  switch (r.kind) {
+    case "github": return `${repoBase(r)}/tree/${ref}`;
+    case "gitlab": return `${repoBase(r)}/-/tree/${ref}`;
+    case "bitbucket": return `${repoBase(r)}/src/${ref}`;
+    case "forgejo": return `${repoBase(r)}/src/branch/${ref}`;
+  }
+}
+
+/**
+ * Web address of a commit.
+ * @returns `undefined` unless `sha` is a hexadecimal object name.
+ */
+export function commitUrlFor(r: ParsedRemote, sha: string): string | undefined {
+  if (!/^[0-9a-f]{7,64}$/i.test(sha)) return undefined;
+  switch (r.kind) {
+    case "github":
+    case "forgejo": return `${repoBase(r)}/commit/${sha}`;
+    case "gitlab": return `${repoBase(r)}/-/commit/${sha}`;
+    case "bitbucket": return `${repoBase(r)}/commits/${sha}`;
+  }
+}
+
+/**
+ * Web address of a pull request (a merge request on GitLab).
+ * @returns `undefined` unless `n` is a positive whole number.
+ */
+export function pullUrlFor(r: ParsedRemote, n: number): string | undefined {
+  if (!Number.isInteger(n) || n < 1) return undefined;
+  switch (r.kind) {
+    case "github": return `${repoBase(r)}/pull/${n}`;
+    case "gitlab": return `${repoBase(r)}/-/merge_requests/${n}`;
+    case "bitbucket": return `${repoBase(r)}/pull-requests/${n}`;
+    case "forgejo": return `${repoBase(r)}/pulls/${n}`;
+  }
+}

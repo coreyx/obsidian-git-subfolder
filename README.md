@@ -18,7 +18,7 @@ Not sure? Pick Independent.
 
 **Sync** fetches, pulls what is incoming and pushes what is outgoing, in one press. Before you pull, the **Incoming** list shows the remote's new commits and the files they change, with diffs. A pull that ends in conflicts stops before anything is pushed.
 
-In the Changes list, the note button next to a changed Markdown file opens that note in Obsidian. The "…" menu has **Show folder in system explorer** and **Open in terminal**, which opens Windows Terminal or PowerShell, Terminal, or the first terminal found on Linux in the folder; set your own program under *Terminal program* in settings.
+In the Changes list, the note button next to a changed Markdown file opens that note in Obsidian. The button next to the folder picker opens the folder's note, a note inside the folder with the folder's name (`Agent/Agent.md`); when there is none it creates one, an empty file that shows as a new change until you commit it. The "…" menu has **Show folder in system explorer** and **Open in terminal**, which opens Windows Terminal or PowerShell, Terminal, or the first terminal found on Linux in the folder; set your own program under *Terminal program* in settings.
 
 Optional, in settings: check remotes every few minutes (read-only; no file changes), a notice when the remote has new commits, and pulling automatically only when a folder is clean and the pull can fast-forward.
 

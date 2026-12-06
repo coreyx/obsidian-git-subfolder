@@ -5,6 +5,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 ## [Unreleased]
 
 ### Added
+- A button next to the folder picker that opens the folder's note (`Folder/Folder.md`), or creates it when there is none.
 - "Open in terminal" in the "…" menu, with a Terminal program setting.
 
 ## [0.1.0-beta.4]

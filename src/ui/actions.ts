@@ -4,7 +4,7 @@ import { Notice, TFile, type App, TFolder } from "obsidian";
 import type { Core } from "../app";
 import { describeError, type FolderSnapshot } from "../core/store";
 import { renderCommitMessage } from "../core/commitMessage";
-import { folderAbsPath } from "../core/openTargets";
+import { folderAbsPath, folderNotePath } from "../core/openTargets";
 import { onPath, terminalCommand } from "../core/terminal";
 import { GitError } from "../git/errors";
 
@@ -62,6 +62,37 @@ export class Actions {
     } catch (e) {
       new Notice(`Could not start ${cmd.program}: ${e instanceof Error ? e.message : String(e)}`, 8000);
     }
+  }
+
+  /** The folder's note, if it exists. */
+  folderNote(snap: FolderSnapshot): TFile | undefined {
+    const file = this.app.vault.getAbstractFileByPath(folderNotePath(snap.folder.path));
+    return file instanceof TFile ? file : undefined;
+  }
+
+  /** Brings the folder's note to the front, in the tab that already shows it if there is one. */
+  async openFolderNote(snap: FolderSnapshot): Promise<void> {
+    const file = this.folderNote(snap);
+    if (!file) return;
+    const open = this.app.workspace.getLeavesOfType("markdown").find((l) => (l.view as { file?: TFile }).file?.path === file.path);
+    if (open) await this.app.workspace.revealLeaf(open);
+    else await this.app.workspace.getLeaf("tab").openFile(file);
+  }
+
+  /**
+   * Creates the folder's empty note and opens it. Never replaces an existing note.
+   * The new file is untracked in the folder's repository until the user commits it.
+   */
+  async createFolderNote(snap: FolderSnapshot): Promise<void> {
+    if (!this.folderNote(snap)) {
+      try {
+        await this.app.vault.create(folderNotePath(snap.folder.path), "");
+      } catch (e) {
+        new Notice(`Could not create the folder note: ${e instanceof Error ? e.message : String(e)}`, 8000);
+        return;
+      }
+    }
+    await this.openFolderNote(snap);
   }
 
   /** Opens a note of the vault in Obsidian, by its vault-relative path. */

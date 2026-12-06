@@ -23,15 +23,15 @@ None at this time.
 ### Core
 
 #### [MODIFY] `src/core/openTargets.ts`
-- [/] **TASK-1:** Add `folderNotePath(folderPath)` returning the vault path of the folder's note (`<folder>/<name>.md`, where `<name>` is the folder's last path segment). Unit tests in `tests/openTargets.test.ts` cover nested and top-level folders, names with spaces and non-ASCII characters, and a trailing slash.
+- [x] **TASK-1:** Add `folderNotePath(folderPath)` returning the vault path of the folder's note (`<folder>/<name>.md`, where `<name>` is the folder's last path segment). Unit tests in `tests/openTargets.test.ts` cover nested and top-level folders, names with spaces and non-ASCII characters, and a trailing slash.
 
 ### View
 
 #### [MODIFY] `src/ui/actions.ts`, `src/ui/view.ts`, `styles.css`
-- [ ] **TASK-2:** Add `Actions.folderNote(snap)` (the existing file, if any), `Actions.openFolderNote(snap)` (opens it, reusing an open tab for it, and focuses it) and `Actions.createFolderNote(snap)` (creates the empty note only if it does not exist, shows a notice if creating fails, then opens it). In the header, next to the folder picker, add an icon button: `folder-symlink` with the accessible name "Open the folder note for <folder>" when the note exists, and `file-plus` with "Create a folder note for <folder>" when it does not. The button redraws when notes are created or deleted, so it always matches.
+- [x] **TASK-2:** Add `Actions.folderNote(snap)` (the existing file, if any), `Actions.openFolderNote(snap)` (opens it, reusing an open tab for it, and focuses it) and `Actions.createFolderNote(snap)` (creates the empty note only if it does not exist, shows a notice if creating fails, then opens it). In the header, next to the folder picker, add an icon button: `folder-symlink` with the accessible name "Open the folder note for <folder>" when the note exists, and `file-plus` with "Create a folder note for <folder>" when it does not. The button redraws when notes are created or deleted, so it always matches.
 
 #### [MODIFY] `README.md`, `CHANGELOG.md`
-- [ ] **TASK-3:** Document the button, the convention it recognises, and that creating a note adds an uncommitted file; add a CHANGELOG entry under Unreleased.
+- [x] **TASK-3:** Document the button, the convention it recognises, and that creating a note adds an uncommitted file; add a CHANGELOG entry under Unreleased.
 
 ## Verification Plan
 

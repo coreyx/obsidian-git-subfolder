@@ -2,7 +2,7 @@ import { ItemView, Menu, Notice, setIcon, type WorkspaceLeaf } from "obsidian";
 import type { Core } from "../app";
 import type { FolderSnapshot } from "../core/store";
 import { latestRows } from "../core/latest";
-import { noteVaultPath } from "../core/openTargets";
+import { folderNotePath, noteVaultPath } from "../core/openTargets";
 import { describePullRequestState } from "../core/prs";
 import { branchUrlFor, hostOfRemote, remoteBranchOf, remoteUrlFor, siteName } from "../core/remoteLinks";
 import type { HostKind } from "../settings";
@@ -41,6 +41,14 @@ export class GitSubfolderView extends ItemView {
   override async onOpen(): Promise<void> {
     this.contentEl.addClass("gsf-view");
     this.unsubscribe = this.core.store.subscribe(() => this.scheduleRender());
+    // The folder note button shows "Open" or "Create", so it must follow notes appearing and disappearing.
+    const noteChanged = (file: { path: string }): void => {
+      const snap = this.current();
+      if (snap && file.path === folderNotePath(snap.folder.path)) this.scheduleRender();
+    };
+    this.registerEvent(this.app.vault.on("create", noteChanged));
+    this.registerEvent(this.app.vault.on("delete", noteChanged));
+    this.registerEvent(this.app.vault.on("rename", (file, oldPath) => { noteChanged(file); noteChanged({ path: oldPath }); }));
     this.selectedId = this.actions.activeFolderId() ?? this.core.registry.list()[0]?.id;
     this.render();
   }
@@ -102,6 +110,12 @@ export class GitSubfolderView extends ItemView {
         if (s.id === snap?.id) opt.selected = true;
       }
       select.addEventListener("change", () => this.select(select.value));
+      if (snap) {
+        const exists = !!this.actions.folderNote(snap);
+        button(head, exists
+          ? { icon: "folder-symlink", label: `Open the folder note for ${snap.folder.path}`, cls: "gsf-foldernote", onClick: () => this.actions.openFolderNote(snap) }
+          : { icon: "file-plus", label: `Create a folder note for ${snap.folder.path}`, cls: "gsf-foldernote", onClick: () => this.actions.createFolderNote(snap) });
+      }
     } else head.createSpan({ cls: "gsf-title", text: "Git Subfolder" });
     if (snap) badge(head, modeLabel(snap.folder.mode), snap.folder.mode === "independent" ? "unlink" : snap.folder.mode === "submodule" ? "git-fork" : "git-merge", `${modeLabel(snap.folder.mode)} mode`);
 

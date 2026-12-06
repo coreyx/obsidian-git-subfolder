@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { join, resolve } from "node:path";
-import { folderAbsPath, noteVaultPath, type NoteContext } from "../src/core/openTargets";
+import { folderAbsPath, folderNotePath, noteVaultPath, type NoteContext } from "../src/core/openTargets";
 
 const change = (path: string, index = ".", worktree = "M", extra: object = {}) => ({ path, index, worktree, kind: "ordinary" as const, isSubmodule: false, ...extra });
 const own: NoteContext = { folderPath: "Agent Notes", fromRepoRoot: false };
@@ -50,5 +50,13 @@ describe("noteVaultPath", () => {
     const sub: NoteContext = { folderPath: "Agent", fromRepoRoot: true };
     expect(noteVaultPath(sub, change("Other/x.md"))).toBeUndefined();
     expect(noteVaultPath(sub, change("AgentX/x.md"))).toBeUndefined();
+  });
+});
+
+describe("folderNotePath", () => {
+  it("is the note inside the folder with the folder's name", () => {
+    expect(folderNotePath("Agent")).toBe("Agent/Agent.md");
+    expect(folderNotePath("Projects/Agent Notes é")).toBe("Projects/Agent Notes é/Agent Notes é.md");
+    expect(folderNotePath("Projects/Agent/")).toBe("Projects/Agent/Agent.md");
   });
 });

@@ -58,3 +58,14 @@ export function noteVaultPath(ctx: NoteContext, change: Pick<StatusChange, "path
   const folder = ctx.folderPath.replace(/\/+$/, "");
   return vaultPath.startsWith(`${folder}/`) ? vaultPath : undefined;
 }
+
+/**
+ * The vault path of a folder's note: a note inside the folder with the folder's
+ * own name (`Agent/Agent.md`), the convention Notebook Navigator uses.
+ * @param folderPath The folder's vault-relative path.
+ */
+export function folderNotePath(folderPath: string): string {
+  const clean = folderPath.replace(/\/+$/, "");
+  const name = clean.slice(clean.lastIndexOf("/") + 1);
+  return `${clean}/${name}.md`;
+}

@@ -79,7 +79,7 @@ Environment and folder classification are correct, folders can be registered, an
     3. Implement load-time discovery of submodules from `.gitmodules` that fall inside the vault, offering to add them.
     4. Test persistence across reload, two independent folders, and that removal changes no Git state.
 
-- [ ] **TASK-9: obsidian-git probe**
+- [x] **TASK-9: obsidian-git probe**
   - **Associated Acceptance Criteria**: `10.1`, `10.2`, `10.5`
   - **Concrete Steps**:
     1. Implement `core/ogit.ts`: detect the plugin, read only `updateSubmodules`, `basePath` and `gitDir` from its `data.json` through the vault adapter, and treat any failure as unknown.

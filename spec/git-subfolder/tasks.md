@@ -221,7 +221,7 @@ The plugin passes in a real Obsidian, meets the quality targets, and a BRAT-inst
     3. Run the fixture suite on a path with spaces and a non-ASCII character on Windows, and in CI on Linux. Confirm global git config is unchanged after the run.
     4. Run lint, type check and build with no errors.
 
-- [ ] **TASK-26: Docs, license, versioning and CI**
+- [x] **TASK-26: Docs, license, versioning and CI**
   - **Associated Acceptance Criteria**: `13.1`, `13.4`
   - **Concrete Steps**:
     1. Write `README.md` (what it is, the three modes and when to use each, BRAT install, requirements, the subtree clean-tree limit, obsidian-git notes, known limits) and `LICENSE` (MIT, the user's full name in the copyright line).

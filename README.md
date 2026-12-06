@@ -1,0 +1,72 @@
+# Git Subfolder
+
+An Obsidian plugin for vault folders that are their own Git repositories, for example a folder an AI agent works in and pushes to a private remote. It gives you a panel to see what changed, a one-click **Sync**, and guided setup and teardown, without ever touching your vault's own backup history.
+
+Desktop only. It runs the `git` already installed on your computer.
+
+## The three modes
+
+| Mode | What your vault's repository records | Use it when |
+|---|---|---|
+| **Independent** (default) | Nothing. The folder is kept out through `.git/info/exclude` (or `.gitignore`, if you choose). | You back the vault up with something like obsidian-git and do not want the agent's commits in that history. |
+| **Submodule** | A pointer to the folder's current commit, not its files. | You want the vault to remember which version of the folder it had, and restoring elsewhere can fetch it from the remote. |
+| **Subtree** | The folder's files, as ordinary files in the vault's history, with `pull` and `push` to a remote on request. | You want the files in your vault history and a remote to exchange work with. |
+
+Not sure? Pick Independent.
+
+## Syncing
+
+**Sync** fetches, pulls what is incoming and pushes what is outgoing, in one press. Before you pull, the **Incoming** list shows the remote's new commits and the files they change, with diffs. A pull that ends in conflicts stops before anything is pushed.
+
+Optional, in settings: check remotes every few minutes (read-only; no file changes), a notice when the remote has new commits, and pulling automatically only when a folder is clean and the pull can fast-forward.
+
+Commands (command palette): open the view, set up a folder, sync the active folder, sync all, check all for new changes, pull, push, commit, refresh, copy diagnostics.
+
+## Setting up and finishing a folder
+
+The setup wizard asks one question at a time (folder, goal, source, details) and then shows every command and file effect before anything runs. The source can be a new repository, a repository already in the folder, or a remote address to clone.
+
+Finishing works from any mode:
+
+- **Finish and keep the files** leaves ordinary files with no repository, no `.gitmodules` entry, no exclusion and no pointer. Your next backup records them, including the agent's work.
+- **Finish and remove the folder** deletes it and every trace in the vault repository, after typing the folder's name.
+- **Keep as independent** and **Stop managing only** are available too.
+
+Before anything is deleted, a copy of the folder and its repository is saved outside the vault (the folder is configurable). No commit is made in your vault repository unless you tick the option.
+
+## Safety
+
+The plugin never runs `add -A`, `reset`, `clean` or `stash` on your vault repository, and every command it does run there is limited to the managed folder's path. Commits it makes in the vault repository include only that folder, so files you or your backup tool staged stay staged. It never deletes a lock file; if one exists it waits briefly and then tells you.
+
+## Working with obsidian-git
+
+Nothing is required of obsidian-git, and this plugin never changes it. If it is installed, the plugin reads its saved settings (read-only) to give accurate notes, for example that its **update submodules** option commits and pushes inside submodules on every backup, or that a nested repository that is not excluded would be recorded as a broken embedded repository. Independent mode avoids both.
+
+## Limits
+
+- `git subtree pull` requires a completely clean vault repository. If your backup tool has uncommitted changes pending, the plugin says which files and waits for you. Subtree push does not have this limit.
+- Subtree operations need `git subtree`, which a few minimal Git installs lack. Other modes still work.
+- Credentials come from your Git credential helper or SSH agent. The plugin never prompts and never stores them; a subtree remote address containing a password is rejected, and passwords are hidden from logs and diagnostics.
+- `git subtree push` can be slow on a large history. It shows progress and can be cancelled.
+
+## Install with BRAT
+
+1. Install the **BRAT** community plugin and enable it.
+2. In BRAT, choose **Add Beta plugin** and enter `coreyx/obsidian-git-subfolder`.
+3. If the repository is private, BRAT needs a GitHub personal access token with read access to it (BRAT settings).
+4. Enable **Git Subfolder** in Community plugins.
+
+## Development
+
+```
+npm ci
+npm run build   # type check and bundle main.js
+npm test        # runs real Git in temporary repositories
+npm run lint
+```
+
+Releases are made by pushing a tag equal to the version in `manifest.json` (no leading `v`); the workflow checks the match and publishes `main.js`, `manifest.json` and `styles.css`, as a prerelease when the version has a suffix such as `-beta.1`.
+
+## License
+
+MIT. See [LICENSE](LICENSE).

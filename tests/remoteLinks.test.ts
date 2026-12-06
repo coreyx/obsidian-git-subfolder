@@ -52,7 +52,7 @@ describe("parsing remote addresses", () => {
   });
 
   it("refuses anything that is not a known server's repository", () => {
-    for (const bad of ["", "   ", "C:\Users\someone\repo", "C:/repo", "/home/someone/repo.git", "../relative/repo", "http://github.com/octo/demo.git", "file:///tmp/repo.git", "https://unknown.example.net/a/b.git", "https://github.com/octo", "https://github.com/octo/demo/extra", "https://github.com/../etc", "javascript:alert(1)", "https://github.com/octo/de mo"]) {
+    for (const bad of ["", "   ", "C:\\Users\\someone\\repo", "C:/repo", "/home/someone/repo.git", "../relative/repo", "http://github.com/octo/demo.git", "file:///tmp/repo.git", "https://unknown.example.net/a/b.git", "https://github.com/octo", "https://github.com/octo/demo/extra", "https://github.com/../etc", "javascript:alert(1)", "https://github.com/octo/de mo"]) {
       expect(parseRemote(bad, none), bad).toBeUndefined();
     }
   });

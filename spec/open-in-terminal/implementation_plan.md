@@ -23,7 +23,7 @@ Adds **Open in terminal** to the "…" menu, directly below "Show folder in syst
 ### Core
 
 #### [NEW] `src/core/terminal.ts`
-- [/] **TASK-1:** `terminalCommand(platform, custom, exists)` returns the program and arguments to start for a platform, as data: the custom program (no arguments) if set, else the platform default described above, else `undefined` when none is found. Unit tests in `tests/terminal.test.ts` cover each platform, the custom setting, nothing installed, and that the folder is never part of an argument string.
+- [x] **TASK-1:** `terminalCommand(platform, custom, exists)` returns the program and arguments to start for a platform, as data: the custom program (no arguments) if set, else the platform default described above, else `undefined` when none is found. Unit tests in `tests/terminal.test.ts` cover each platform, the custom setting, nothing installed, and that the folder is never part of an argument string.
 
 ### View and settings
 

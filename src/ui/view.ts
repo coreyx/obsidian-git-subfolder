@@ -1,13 +1,14 @@
 import { ItemView, Menu, Notice, setIcon, type WorkspaceLeaf } from "obsidian";
 import type { Core } from "../app";
 import type { FolderSnapshot } from "../core/store";
+import { latestRows } from "../core/latest";
 import { branchUrlFor, hostOfRemote, remoteBranchOf, remoteUrlFor, siteName } from "../core/remoteLinks";
 import type { HostKind } from "../settings";
 import { UnpushedPointerError } from "../core/submodule";
 import type { StatusChange } from "../git/parse";
 import { UserError } from "../git/errors";
 import type { Actions } from "./actions";
-import { badge, banner, button, changeLabel, changeLetter, disabledLink, externalLink, modeLabel, renderDiff } from "./components";
+import { badge, banner, button, changeLabel, changeLetter, disabledLink, externalLink, modeLabel, relativeTime, renderDiff } from "./components";
 import { confirmDialog } from "./confirm";
 
 /** Identifier Obsidian uses for the view. */
@@ -184,6 +185,7 @@ export class GitSubfolderView extends ItemView {
     }
     if (st) this.renderBranchLine(el, snap);
     this.renderRemoteLine(el, snap);
+    this.renderLatestCommits(el, snap);
     this.renderModeCard(el, snap);
     this.renderIncoming(el, snap);
     if (st) {
@@ -243,6 +245,24 @@ export class GitSubfolderView extends ItemView {
     }
     row.createSpan({ cls: "gsf-dim", text: "Server not listed, so no links." });
     button(row, { text: `Add ${host}…`, icon: "link", label: `Add ${host} as a server so its remotes get links`, onClick: (ev) => this.chooseHostKind(ev, host) });
+  }
+
+  /** Two rows: the commit this folder is on, and the remote's latest. A hash links to its page on the remote when it has one. */
+  private renderLatestCommits(el: HTMLElement, snap: FolderSnapshot): void {
+    const rows = latestRows(snap.links, snap.latest, snap.state.kind === "subtree");
+    if (rows.length === 0) return;
+    const parsed = snap.links?.parsed;
+    const box = el.createDiv({ cls: "gsf-latest" });
+    for (const r of rows) {
+      const row = box.createDiv({ cls: "gsf-commit-row" });
+      row.createSpan({ cls: "gsf-commit-label", text: r.label });
+      if (r.href && parsed) externalLink(row, { text: r.shortSha, href: r.href, label: `Open commit ${r.shortSha} on ${siteName(parsed)}`, cls: "gsf-hash", icon: false });
+      else disabledLink(row, r.shortSha, r.why ?? "No page to link to.", "gsf-hash");
+      if (r.subject) row.createSpan({ cls: "gsf-commit-subject", text: r.subject });
+      const when = relativeTime(r.time);
+      const dim = [when, r.note].filter(Boolean).join(", ");
+      if (dim) row.createSpan({ cls: "gsf-dim", text: dim });
+    }
   }
 
   /** Asks what kind of server an unlisted host is, then adds it to the settings. */

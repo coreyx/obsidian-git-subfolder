@@ -5,6 +5,7 @@ import { normalizeVaultPath } from "../core/paths";
 import { planFinish, confirmPhraseFor, type FinishOutcome, type FinishSpec } from "../core/plans/finish";
 import { gatherSetupFacts, planSetup, type SetupFacts, type SetupSource, type SetupSpec } from "../core/plans/setup";
 import { planRepair } from "../core/plans/repair";
+import { SPECDEVSHIP_FOLDERS, normalizeSparsePaths } from "../core/sparse";
 import type { ManagedFolder, FolderMode } from "../settings";
 import { button } from "./components";
 import { renderPlan, renderReport } from "./planView";
@@ -138,6 +139,9 @@ export class SetupWizard extends WizardModal {
   private plan?: Plan;
   private preflight: PreflightResult[] = [];
   private ctx?: PlanContext;
+  /** What the user typed into the folders-and-files box, kept while the page redraws. */
+  private sparseText = "";
+  private sparseProblems: string[] = [];
 
   /** @param initialPath Folder to start with, e.g. from the file explorer. */
   constructor(app: App, core: Core, actions: Actions, initialPath = "") {
@@ -207,7 +211,8 @@ export class SetupWizard extends WizardModal {
     const needsUrl = (): boolean => this.spec.source === "adopt" ? this.spec.mode === "subtree" : this.spec.mode !== "independent" || this.spec.source === "url";
     return {
       title: "Details",
-      ready: () => !needsUrl() || (this.spec.url ?? "").trim() !== "" || (this.spec.source === "existing" && !!this.facts?.originUrl),
+      ready: () => (!needsUrl() || (this.spec.url ?? "").trim() !== "" || (this.spec.source === "existing" && !!this.facts?.originUrl))
+        && (!this.spec.sparse || (this.sparseProblems.length === 0 && (this.spec.sparse.paths.length > 0 || this.spec.sparse.specdevship))),
       render: (el) => {
         const s = this.spec;
         const f = this.facts;
@@ -219,9 +224,40 @@ export class SetupWizard extends WizardModal {
         if (s.mode === "submodule") this.check(el, "Also commit the submodule in the vault repository", "Off by default: your backup tool (for example obsidian-git) will record it on its next run.", !!s.commitParent, (v) => { s.commitParent = v; });
         if (this.isNoParent()) this.check(el, "Create a Git repository for the vault", "The vault has none yet. This only runs git init; nothing is added or committed.", !!s.initParent, (v) => { s.initParent = v; });
         if (f?.trackedInParent && s.mode === "independent") this.check(el, "Stop the vault repository tracking this folder", "The vault already tracks these files. This removes them from its index only. Your files stay.", !!s.removeFromIndex, (v) => { s.removeFromIndex = v; });
+        if (s.mode === "independent" && s.source === "url") this.sparseOptions(el);
         if (s.mode === "independent") this.check(el, "Use .gitignore instead of the private exclude file", "The default, .git/info/exclude, stays on this computer. .gitignore is shared with everyone who clones the vault.", s.excludeFile === "gitignore", (v) => { s.excludeFile = v ? "gitignore" : "info-exclude"; });
       },
     };
+  }
+
+  /** The "only part of the repository" choice, with its folders box shown when it is on. */
+  private sparseOptions(el: HTMLElement): void {
+    const s = this.spec;
+    this.check(el, "Include only part of the repository", "Downloads the history but writes only the folders and files you name into your vault, for example just docs.", !!s.sparse, (v) => {
+      s.sparse = v ? { paths: normalizeSparsePaths(this.sparseText).paths, partial: true, specdevship: true } : undefined;
+      void this.draw();
+    });
+    const sparse = s.sparse;
+    if (!sparse) return;
+    const row = el.createDiv({ cls: "setting-item" });
+    const info = row.createDiv({ cls: "setting-item-info" });
+    info.createDiv({ cls: "setting-item-name", text: "Folders and files to include" });
+    info.createDiv({ cls: "setting-item-description", text: "One per line, such as docs, README.md, CHANGELOG.md or RELEASE_NOTES.md. They keep their place: docs will be at <folder>/docs." });
+    const box = row.createDiv({ cls: "setting-item-control" }).createEl("textarea", { attr: { rows: "4", placeholder: "docs", "aria-label": "Folders and files to include" } });
+    box.value = this.sparseText;
+    const problems = el.createDiv({ cls: "gsf-dim" });
+    const show = (): void => { problems.setText(this.sparseProblems.join(" ")); };
+    box.addEventListener("input", () => {
+      this.sparseText = box.value;
+      const parsed = normalizeSparsePaths(box.value);
+      sparse.paths = parsed.paths;
+      this.sparseProblems = parsed.problems;
+      show();
+      this.refreshNext();
+    });
+    show();
+    this.check(el, `Also include the SpecDevShip folders (${SPECDEVSHIP_FOLDERS.join(", ")})`, "Whichever of them the repository has now or gets later.", sparse.specdevship, (v) => { sparse.specdevship = v; });
+    this.check(el, "Skip downloading the contents of other files", "Saves time and space on a large repository. If the server cannot do this, a normal download is used.", sparse.partial, (v) => { sparse.partial = v; });
   }
 
   private reviewPage(): Page {

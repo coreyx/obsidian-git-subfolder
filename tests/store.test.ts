@@ -1,0 +1,265 @@
+import { afterEach, describe, expect, it } from "vitest";
+import { createServer, type Server } from "node:http";
+import type { Socket } from "node:net";
+import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { detectEnvironment, type EnvState } from "../src/core/detect";
+import { FolderRegistry } from "../src/core/registry";
+import { FolderStore, type FolderSnapshot } from "../src/core/store";
+import { RepoQueue } from "../src/git/queue";
+import { DEFAULT_SETTINGS, normalizeSettings, type PluginSettings } from "../src/settings";
+import { Sandbox, git, hasSubtree, makeRunner, write } from "./fixtures";
+
+let sb: Sandbox | undefined;
+let server: Server | undefined;
+afterEach(async () => {
+  sb?.cleanup();
+  await new Promise<void>((r) => (server ? server.close(() => r()) : r()));
+  server = undefined;
+});
+
+/**
+ * A vault whose parent repository is real, with `names` set up as independent
+ * folders cloned from separate remotes, plus an "agent" clone per remote.
+ */
+async function vaultWith(names: string[], overrides: Partial<PluginSettings> = {}) {
+  sb = new Sandbox();
+  const { root, vault } = sb.parent();
+  const settings = normalizeSettings({ ...DEFAULT_SETTINGS, ...overrides, folders: [] });
+  const registry = new FolderRegistry(settings, async () => undefined);
+  const runner = makeRunner();
+  const env: EnvState = await detectEnvironment({ runner, vaultAbs: vault });
+  const incoming: FolderSnapshot[] = [];
+  const store = new FolderStore({
+    runner, queue: new RepoQueue(), getEnv: () => env, settings, registry, lockWaitMs: 20,
+    onIncoming: (s) => incoming.push(s),
+    scheduler: { setInterval: () => 1, clearInterval: () => undefined },
+  });
+  const folders: Record<string, { id: string; dir: string; agent: string; remote: string }> = {};
+  for (const name of names) {
+    const remote = sb.remote(`${name}.git`);
+    const agent = sb.seeded(remote, `${name}-agent`, { "README.md": "seed\n", "shared.md": "base\n" });
+    git(sb.root, "clone", "-q", remote, join(vault, name));
+    appendFileSync(join(root, ".git", "info", "exclude"), `/${name}/\n`);
+    const f = await registry.add(name, "independent");
+    folders[name] = { id: f.id, dir: join(vault, name), agent, remote };
+  }
+  await store.refresh();
+  return { root, vault, store, registry, settings, folders, incoming, runner };
+}
+
+function agentPush(agent: string, file: string, content: string): void {
+  write(join(agent, file), content);
+  git(agent, "add", "-A");
+  git(agent, "commit", "-q", "-m", "agent work");
+  git(agent, "push", "-q");
+}
+
+describe("Sync (14.1, 14.2, 14.3)", () => {
+  it("one Sync press brings the agent's commit in and says so (14.1)", async () => {
+    const v = await vaultWith(["Agent"]);
+    const f = v.folders.Agent!;
+    agentPush(f.agent, "from-agent.md", "hi\n");
+    const r = await v.store.sync(f.id);
+    expect(r.summary).toBe("Pulled 1 commit (1 file).");
+    expect(existsSync(join(f.dir, "from-agent.md"))).toBe(true);
+    expect(v.store.snapshot(f.id)?.behind).toBe(0);
+  });
+
+  it("pushes local commits when the remote has nothing new (14.2)", async () => {
+    const v = await vaultWith(["Agent"]);
+    const f = v.folders.Agent!;
+    write(join(f.dir, "mine.md"), "m\n");
+    git(f.dir, "add", "-A");
+    git(f.dir, "commit", "-q", "-m", "mine");
+    const r = await v.store.sync(f.id);
+    expect(r.summary).toBe("Pushed 1.");
+    expect(git(f.remote, "log", "-1", "--format=%s", "main")).toBe("mine");
+    expect((await v.store.sync(f.id)).summary).toBe("Already up to date.");
+  });
+
+  it("does both in one press: pulls, then pushes", async () => {
+    const v = await vaultWith(["Agent"]);
+    const f = v.folders.Agent!;
+    agentPush(f.agent, "x.md", "x\n");
+    write(join(f.dir, "mine.md"), "m\n");
+    git(f.dir, "add", "-A");
+    git(f.dir, "commit", "-q", "-m", "mine");
+    const r = await v.store.sync(f.id);
+    expect(r.summary).toBe("Pulled 1 commit (1 file). Pushed 2.");
+  });
+
+  it("a conflicting pull stops before any push and leaves the remote alone (14.3)", async () => {
+    const v = await vaultWith(["Agent"]);
+    const f = v.folders.Agent!;
+    agentPush(f.agent, "shared.md", "agent\n");
+    writeFileSync(join(f.dir, "shared.md"), "mine\n");
+    git(f.dir, "add", "-A");
+    git(f.dir, "commit", "-q", "-m", "mine");
+    const remoteBefore = git(f.remote, "rev-parse", "main");
+    const r = await v.store.sync(f.id);
+    expect(r.stopped).toBe("conflict");
+    expect(r.pushed).toBe(0);
+    expect(r.summary).toMatch(/conflicts in 1 file\. Nothing was pushed/);
+    expect(git(f.remote, "rev-parse", "main")).toBe(remoteBefore);
+    expect(v.store.snapshot(f.id)?.status?.conflicts.map((c) => c.path)).toEqual(["shared.md"]);
+  });
+
+  it("explains a folder with no remote and refuses unprepared folders", async () => {
+    const v = await vaultWith([]);
+    sb!.path("x");
+    write(join(v.vault, "Solo", "a.md"), "a\n");
+    git(join(v.vault, "Solo"), "init", "-q", "-b", "main");
+    appendFileSync(join(v.root, ".git", "info", "exclude"), "/Solo/\n");
+    const solo = await v.registry.add("Solo", "independent");
+    await expect(v.store.sync(solo.id)).rejects.toThrow(/no remote/);
+    write(join(v.vault, "Exposed", "a.md"), "a\n");
+    git(join(v.vault, "Exposed"), "init", "-q", "-b", "main");
+    const exposed = await v.registry.add("Exposed", "independent");
+    await expect(v.store.sync(exposed.id)).rejects.toThrow(/broken embedded repository/);
+  });
+});
+
+describe("Incoming changes (14.5)", () => {
+  it("lists the commits and files waiting on the remote, with a diff for each file", async () => {
+    const v = await vaultWith(["Agent"]);
+    const f = v.folders.Agent!;
+    agentPush(f.agent, "from-agent.md", "hello agent\n");
+    await v.store.fetch(f.id);
+    const snap = v.store.snapshot(f.id)!;
+    expect(snap.behind).toBe(1);
+    expect(snap.incoming?.commits.map((c) => c.subject)).toEqual(["agent work"]);
+    expect(snap.incoming?.files).toEqual([{ status: "A", path: "from-agent.md" }]);
+    const repo = v.store.services(snap.folder, snap.state).repo!;
+    expect(await repo.incomingDiff("from-agent.md")).toContain("+hello agent");
+    expect(existsSync(join(f.dir, "from-agent.md"))).toBe(false);
+  });
+});
+
+describe("Auto-fetch (14.4, 14.7)", () => {
+  it("shows new remote commits without touching the working tree, and notifies once per change (14.4)", async () => {
+    const v = await vaultWith(["Agent"]);
+    const f = v.folders.Agent!;
+    const before = readFileSync(join(f.dir, "README.md"), "utf8");
+    agentPush(f.agent, "n.md", "n\n");
+    await v.store.autoFetchTick();
+    expect(v.store.snapshot(f.id)?.behind).toBe(1);
+    expect(v.incoming).toHaveLength(1);
+    expect(existsSync(join(f.dir, "n.md"))).toBe(false);
+    expect(readFileSync(join(f.dir, "README.md"), "utf8")).toBe(before);
+    await v.store.autoFetchTick();
+    expect(v.incoming).toHaveLength(1);
+    agentPush(f.agent, "n2.md", "n\n");
+    await v.store.autoFetchTick();
+    expect(v.incoming).toHaveLength(2);
+  });
+
+  it("does not notify when notifications are off", async () => {
+    const v = await vaultWith(["Agent"], { notifyOnIncoming: false });
+    agentPush(v.folders.Agent!.agent, "n.md", "n\n");
+    await v.store.autoFetchTick();
+    expect(v.incoming).toHaveLength(0);
+  });
+
+  it("pulls automatically only when the folder is clean and the pull fast-forwards (14.7)", async () => {
+    const v = await vaultWith(["Clean", "Dirty"], { autoPullWhenSafe: true });
+    const clean = v.folders.Clean!;
+    const dirty = v.folders.Dirty!;
+    agentPush(clean.agent, "a.md", "a\n");
+    agentPush(dirty.agent, "b.md", "b\n");
+    write(join(dirty.dir, "local-edit.md"), "uncommitted\n");
+    await v.store.autoFetchTick();
+    expect(existsSync(join(clean.dir, "a.md"))).toBe(true);
+    expect(existsSync(join(dirty.dir, "b.md"))).toBe(false);
+    expect(v.store.snapshot(dirty.id)?.behind).toBe(1);
+  });
+
+  it("never auto-pulls by default", async () => {
+    const v = await vaultWith(["Agent"]);
+    agentPush(v.folders.Agent!.agent, "a.md", "a\n");
+    await v.store.autoFetchTick();
+    expect(existsSync(join(v.folders.Agent!.dir, "a.md"))).toBe(false);
+  });
+
+  it("starts and stops the timer using the configured interval", async () => {
+    const v = await vaultWith(["Agent"]);
+    const calls: string[] = [];
+    const store = new FolderStore({
+      runner: v.runner, queue: new RepoQueue(), getEnv: () => ({ vaultAbs: v.vault } as EnvState), settings: v.settings, registry: v.registry,
+      scheduler: { setInterval: (_f, ms) => (calls.push(`start ${ms}`), 7), clearInterval: (h) => calls.push(`stop ${String(h)}`) },
+    });
+    store.startAutoFetch();
+    store.stopAutoFetch();
+    v.settings.autoFetchMinutes = 0;
+    store.startAutoFetch();
+    expect(calls).toEqual(["start 300000", "stop 7"]);
+  });
+});
+
+describe("Sync all (14.8)", () => {
+  it("continues past a failing folder and reports each result", async () => {
+    const v = await vaultWith(["Good", "Bad", "Other"]);
+    agentPush(v.folders.Good!.agent, "g.md", "g\n");
+    git(v.folders.Bad!.dir, "remote", "set-url", "origin", "http://127.0.0.1:9/nothing.git");
+    agentPush(v.folders.Other!.agent, "o.md", "o\n");
+    const out = await v.store.syncAll();
+    expect(out.map((o) => [o.path, o.ok])).toEqual([["Good", true], ["Bad", false], ["Other", true]]);
+    expect(out[1]?.error).toBeTruthy();
+    expect(existsSync(join(v.folders.Other!.dir, "o.md"))).toBe(true);
+  });
+});
+
+describe("Cancel (14.9)", () => {
+  it("stops a sync stuck on a hanging remote and closes its connection", async () => {
+    const v = await vaultWith(["Agent"]);
+    const f = v.folders.Agent!;
+    const sockets = new Set<Socket>();
+    server = createServer(() => { /* never answers */ });
+    server.on("connection", (s) => { sockets.add(s); s.on("close", () => sockets.delete(s)); });
+    await new Promise<void>((r) => server!.listen(0, "127.0.0.1", r));
+    git(f.dir, "remote", "set-url", "origin", `http://127.0.0.1:${(server.address() as { port: number }).port}/slow.git`);
+    const p = v.store.sync(f.id).catch((e) => e);
+    await new Promise((r) => setTimeout(r, 1500));
+    expect(sockets.size).toBeGreaterThan(0);
+    v.store.cancel(f.id);
+    const err = await p;
+    expect(err.kind).toBe("Cancelled");
+    await new Promise((r) => setTimeout(r, 500));
+    expect(sockets.size).toBe(0);
+    expect(v.store.snapshot(f.id)?.busy).toBeUndefined();
+  });
+});
+
+describe.skipIf(!hasSubtree)("Sync for a subtree folder", () => {
+  it("pulls the agent's commit and pushes local work, honouring the clean-tree rule", async () => {
+    sb = new Sandbox();
+    const remote = sb.remote();
+    const agent = sb.seeded(remote, "agent", { "a.md": "base\n" });
+    const { root, vault } = sb.parent();
+    git(root, "subtree", "add", "--prefix=Agent", remote, "main", "--squash", "-m", "add subtree");
+    const settings = normalizeSettings({});
+    const registry = new FolderRegistry(settings, async () => undefined);
+    await registry.add("Agent", "subtree", { subtree: { remote, branch: "main", squash: true } });
+    const runner = makeRunner();
+    const env = await detectEnvironment({ runner, vaultAbs: vault });
+    const store = new FolderStore({ runner, queue: new RepoQueue(), getEnv: () => env, settings, registry, lockWaitMs: 20 });
+    const id = registry.list()[0]!.id;
+
+    agentPush(agent, "from-agent.md", "hi\n");
+    const r1 = await store.sync(id);
+    expect(r1.summary).toMatch(/Pulled/);
+    expect(existsSync(join(vault, "Agent", "from-agent.md"))).toBe(true);
+
+    write(join(vault, "Agent", "mine.md"), "m\n");
+    git(root, "add", "Agent/mine.md");
+    git(root, "commit", "-q", "-m", "mine", "--", "Agent/mine.md");
+    const r2 = await store.sync(id);
+    expect(r2.pushed).toBeGreaterThanOrEqual(0);
+    expect(git(remote, "ls-tree", "--name-only", "main")).toContain("mine.md");
+
+    writeFileSync(join(vault, "Home.md"), "dirty\n");
+    git(agent, "pull", "-q");
+    agentPush(agent, "again.md", "x\n");
+    await expect(store.sync(id)).rejects.toThrow(/clean vault repository/);
+  });
+});

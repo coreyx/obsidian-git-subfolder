@@ -2,7 +2,7 @@ import { rm } from "node:fs/promises";
 import { resolve, sep } from "node:path";
 import { GitError, UserError, classifyStderr, explain } from "../git/errors";
 import { assertWritable, findBusyMarkers, type BusyMarker } from "../git/locks";
-import { parseNameStatus, parseStatusV2, type BranchInfo, type FileChange, type StatusChange } from "../git/parse";
+import { LOG_FORMAT, parseLog, parseNameStatus, parseStatusV2, type BranchInfo, type CommitSummary, type FileChange, type StatusChange } from "../git/parse";
 import type { RepoQueue } from "../git/queue";
 import type { GitRunner, RunResult } from "../git/runner";
 import type { PullStrategy } from "../settings";
@@ -230,7 +230,8 @@ export class NestedRepo {
     const head = (await this.read(["rev-parse", "HEAD"])).stdout.trim();
     if (before === head) return { outcome: "up-to-date", conflicts: [], commits: 0, files: [] };
     const range = before ? `${before}..${head}` : head;
-    const commits = Number((await this.read(["rev-list", "--count", range])).stdout.trim()) || 0;
+    // Merge commits are bookkeeping; the user wants to know how much work arrived.
+    const commits = Number((await this.read(["rev-list", "--count", "--no-merges", range])).stdout.trim()) || 0;
     const files = before ? parseNameStatus((await this.read(["diff", "--name-status", "-z", before, head])).stdout) : [];
     return { outcome: "updated", conflicts: [], commits, files };
   }
@@ -252,6 +253,23 @@ export class NestedRepo {
     const remote = remotes.includes("origin") ? "origin" : remotes[0]!;
     await this.write(["push", "-u", remote, status.branch.head], { signal, timeoutMs: null });
     return { pushed: status.branch.ahead };
+  }
+
+  /**
+   * What the upstream has that this branch does not: its commits and the files
+   * they change (REQ-14.0.7). Empty when there is no upstream or nothing new.
+   */
+  async incoming(signal?: AbortSignal): Promise<Incoming> {
+    const probe = await this.read(["rev-parse", "--verify", "-q", "@{upstream}"], { allowFailure: true, signal });
+    if (probe.code !== 0) return { commits: [], files: [] };
+    const log = await this.read(["log", `--format=${LOG_FORMAT}`, "HEAD..@{upstream}"], { signal });
+    const diff = await this.read(["diff", "--name-status", "-z", "HEAD...@{upstream}"], { signal });
+    return { commits: parseLog(log.stdout), files: parseNameStatus(diff.stdout) };
+  }
+
+  /** Diff of one incoming file, as the upstream would change it. */
+  async incomingDiff(file: string, signal?: AbortSignal): Promise<string> {
+    return (await this.read(["diff", "--no-color", "HEAD...@{upstream}", "--", file], { signal })).stdout;
   }
 
   /** Cancels an unfinished merge. */
@@ -350,4 +368,10 @@ export interface Branch {
   name: string;
   current: boolean;
   upstream?: string;
+}
+
+/** Commits and files waiting on the remote. */
+export interface Incoming {
+  commits: CommitSummary[];
+  files: FileChange[];
 }

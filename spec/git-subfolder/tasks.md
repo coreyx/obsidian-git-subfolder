@@ -121,7 +121,7 @@ All three modes can show status, commit, pull, push and sync, with parent safety
     3. Test with a local remote: pull brings a commit, push publishes, both are blocked on a dirty parent with the right explanation, a non-fast-forward push explains pull first. Confirm that other staged parent files remain byte-identical in the index after a subtree commit.
     4. Verify and record whether `subtree push` also refuses on a dirty tree (design D5); adjust the check if it does not.
 
-- [ ] **TASK-14: Sync, incoming changes and auto-fetch**
+- [x] **TASK-14: Sync, incoming changes and auto-fetch**
   - **Associated Acceptance Criteria**: `14.1`, `14.2`, `14.3`, `14.4`, `14.5`, `14.7`, `14.8`, `14.9`
   - **Concrete Steps**:
     1. Implement `RepoService.sync()` (fetch, pull, push, stop before push on conflict, one summary) and `incoming()` (commits and changed files for `HEAD..@{upstream}`), with progress and cancel.

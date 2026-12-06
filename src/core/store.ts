@@ -1,0 +1,382 @@
+import { GitError, UserError, explain } from "../git/errors";
+import { ParentGuard } from "../git/guard";
+import type { RepoQueue } from "../git/queue";
+import type { GitRunner } from "../git/runner";
+import type { ManagedFolder, PluginSettings } from "../settings";
+import { classifyFolder, type FolderState } from "./classify";
+import type { EnvState } from "./detect";
+import { absFromVault, repoRel, type PathModel } from "./paths";
+import type { FolderRegistry } from "./registry";
+import { NestedRepo, type Incoming, type RepoStatus } from "./repo";
+import { SubmoduleOps, UnpushedPointerError, type PointerStatus } from "./submodule";
+import { ParentScopedRepo, SubtreeOps, type PullReadiness } from "./subtree";
+import { summarize, syncRepo, type SyncResult } from "./sync";
+
+/** Everything the UI shows about one folder, refreshed together. */
+export interface FolderSnapshot {
+  id: string;
+  folder: ManagedFolder;
+  state: FolderState;
+  status?: RepoStatus;
+  incoming?: Incoming;
+  pointer?: PointerStatus;
+  subtree?: { readiness: PullReadiness; remoteMoved: boolean | "unknown"; unpushed: number | "unknown" };
+  /** Commits waiting on the remote (for a subtree: 1 when the remote moved, otherwise 0). */
+  behind: number;
+  ahead: number;
+  /** A readable problem, shown instead of the data above. */
+  error?: string;
+  busy?: "refresh" | "fetch" | "sync";
+  refreshedAt?: number;
+}
+
+/** Outcome of syncing one folder as part of "sync all". */
+export interface SyncOutcome {
+  id: string;
+  path: string;
+  ok: boolean;
+  result?: SyncResult;
+  error?: string;
+}
+
+/** Timer functions, injectable so tests do not wait in real time. */
+export interface Scheduler {
+  setInterval(fn: () => void, ms: number): unknown;
+  clearInterval(handle: unknown): void;
+}
+
+/** What the store needs from the rest of the plugin. */
+export interface StoreDeps {
+  runner: GitRunner;
+  queue: RepoQueue;
+  /** Returns the current environment (re-detected when settings change). */
+  getEnv: () => EnvState;
+  settings: PluginSettings;
+  registry: FolderRegistry;
+  /** Called once per new batch of remote commits (REQ-14.0.6). */
+  onIncoming?: (snapshot: FolderSnapshot) => void;
+  scheduler?: Scheduler;
+  lockWaitMs?: number;
+}
+
+/** The services available for a folder, depending on its mode. */
+export interface FolderServices {
+  repo?: NestedRepo;
+  parentRepo?: ParentScopedRepo;
+  submodule?: SubmoduleOps;
+  subtree?: SubtreeOps;
+}
+
+/** Turns any thrown value into a sentence for the UI. */
+export function describeError(e: unknown): string {
+  if (e instanceof GitError) return e.message || explain(e.kind);
+  if (e instanceof Error) return e.message;
+  return String(e);
+}
+
+/**
+ * Holds one snapshot per managed folder, refreshes them, and runs the sync
+ * and fetch actions. It owns the auto-fetch timer and cancellation, and tells
+ * subscribers whenever anything changes.
+ */
+export class FolderStore {
+  private snapshots = new Map<string, FolderSnapshot>();
+  private listeners = new Set<() => void>();
+  private aborts = new Map<string, AbortController>();
+  private notified = new Map<string, number>();
+  private timer: unknown;
+
+  /** @param deps Runner, settings, registry and callbacks. */
+  constructor(private readonly deps: StoreDeps) {}
+
+  /** Registers a change listener; returns a function that removes it. */
+  subscribe(cb: () => void): () => void {
+    this.listeners.add(cb);
+    return () => this.listeners.delete(cb);
+  }
+
+  private emit(): void {
+    for (const l of [...this.listeners]) l();
+  }
+
+  /** The latest snapshot for a folder. */
+  snapshot(id: string): FolderSnapshot | undefined {
+    return this.snapshots.get(id);
+  }
+
+  /** Snapshots in registry order. */
+  all(): FolderSnapshot[] {
+    return this.deps.registry.list().map((f) => this.snapshots.get(f.id)).filter((s): s is FolderSnapshot => !!s);
+  }
+
+  /** Path model for the current environment, also when there is no parent repository. */
+  private model(): PathModel {
+    const env = this.deps.getEnv();
+    return env.parent.model ?? { vaultAbs: env.vaultAbs, repoRoot: env.vaultAbs, offset: "" };
+  }
+
+  private guard(): ParentGuard | undefined {
+    const env = this.deps.getEnv();
+    if (!env.parent.model) return undefined;
+    return new ParentGuard({ runner: this.deps.runner, queue: this.deps.queue, repoRoot: env.parent.model.repoRoot, lockWaitMs: this.deps.lockWaitMs });
+  }
+
+  /**
+   * Builds the mode-specific services for a folder from its classified state.
+   * Returns an empty object when nothing can be done yet (missing, exposed, uninitialized).
+   */
+  services(folder: ManagedFolder, state: FolderState): FolderServices {
+    const model = this.model();
+    const deps = { runner: this.deps.runner, queue: this.deps.queue, lockWaitMs: this.deps.lockWaitMs };
+    const abs = absFromVault(model, folder.path);
+    const guard = this.guard();
+    switch (state.kind) {
+      case "independent":
+      case "standalone-no-parent":
+        return { repo: new NestedRepo(deps, abs) };
+      case "submodule": {
+        if (!state.nested?.initialized || !guard) return {};
+        const repo = new NestedRepo(deps, abs);
+        return { repo, submodule: new SubmoduleOps(guard, repo, repoRel(model, folder.path)) };
+      }
+      case "subtree": {
+        if (!guard) return {};
+        const path = repoRel(model, folder.path);
+        return {
+          parentRepo: new ParentScopedRepo(guard, model.repoRoot, path),
+          subtree: folder.subtree ? new SubtreeOps(guard, path, folder.subtree) : undefined,
+        };
+      }
+      default:
+        return {};
+    }
+  }
+
+  /** Classifies a folder now. */
+  async classify(folder: ManagedFolder): Promise<FolderState> {
+    return classifyFolder({
+      runner: this.deps.runner,
+      env: this.deps.getEnv(),
+      guard: this.guard(),
+      vaultRel: folder.path,
+      registeredSubtree: folder.mode === "subtree",
+    });
+  }
+
+  /** Re-reads one folder, or all folders when no id is given. */
+  async refresh(id?: string): Promise<void> {
+    const targets = this.deps.registry.list().filter((f) => !id || f.id === id);
+    await Promise.all(targets.map((f) => this.refreshOne(f)));
+    // Forget snapshots of folders that left the registry.
+    const live = new Set(this.deps.registry.list().map((f) => f.id));
+    for (const key of [...this.snapshots.keys()]) if (!live.has(key)) this.snapshots.delete(key);
+    this.emit();
+  }
+
+  private async refreshOne(folder: ManagedFolder): Promise<void> {
+    const previous = this.snapshots.get(folder.id);
+    const snap: FolderSnapshot = { id: folder.id, folder, state: { kind: "not-applicable", reasons: [], warnings: [] }, behind: 0, ahead: 0, busy: previous?.busy };
+    try {
+      snap.state = await this.classify(folder);
+      const svc = this.services(folder, snap.state);
+      if (svc.repo) {
+        snap.status = await svc.repo.status();
+        snap.behind = snap.status.branch.behind;
+        snap.ahead = snap.status.branch.ahead;
+        if (snap.behind > 0) snap.incoming = await svc.repo.incoming();
+        if (svc.submodule) snap.pointer = await svc.submodule.pointerStatus(true);
+      } else if (svc.parentRepo) {
+        snap.status = await svc.parentRepo.status();
+        if (svc.subtree) {
+          const [readiness, remoteMoved, unpushed] = await Promise.all([svc.subtree.pullReadiness(), svc.subtree.remoteHasMoved().catch(() => "unknown" as const), svc.subtree.unpushedCount()]);
+          snap.subtree = { readiness, remoteMoved, unpushed };
+          snap.behind = remoteMoved === true ? 1 : 0;
+          snap.ahead = typeof unpushed === "number" ? unpushed : 0;
+        }
+      } else if (snap.state.kind === "submodule" && snap.state.nested?.initialized === false) {
+        snap.error = "This submodule is not checked out yet. Use Initialize / sync.";
+      }
+    } catch (e) {
+      snap.error = describeError(e);
+    }
+    snap.refreshedAt = Date.now();
+    this.snapshots.set(folder.id, snap);
+  }
+
+  private setBusy(id: string, busy: FolderSnapshot["busy"]): void {
+    const s = this.snapshots.get(id);
+    if (s) s.busy = busy;
+    this.emit();
+  }
+
+  /** Cancels whatever long operation is running for a folder (REQ-14.0.12). */
+  cancel(id: string): void {
+    this.aborts.get(id)?.abort();
+  }
+
+  /**
+   * Fetches a folder (read-only) and updates its counts. For a subtree it
+   * checks whether the remote has moved, since there is no local copy to fetch into.
+   */
+  async fetch(id: string): Promise<void> {
+    const folder = this.deps.registry.get(id);
+    if (!folder) return;
+    const ac = new AbortController();
+    this.aborts.set(id, ac);
+    this.setBusy(id, "fetch");
+    try {
+      const state = await this.classify(folder);
+      const svc = this.services(folder, state);
+      if (svc.repo && (await svc.repo.remotes()).length > 0) await svc.repo.fetch(ac.signal);
+    } finally {
+      this.aborts.delete(id);
+      this.setBusy(id, undefined);
+    }
+    await this.refresh(id);
+  }
+
+  /** Fetches every folder, continuing past failures. */
+  async fetchAll(): Promise<void> {
+    for (const f of this.deps.registry.list()) {
+      try {
+        await this.fetch(f.id);
+      } catch (e) {
+        const s = this.snapshots.get(f.id);
+        if (s) s.error = describeError(e);
+      }
+    }
+    this.emit();
+  }
+
+  /**
+   * Sync one folder: fetch, pull incoming, push outgoing (REQ-14.0.1).
+   * @throws on failure; the snapshot also records the message.
+   */
+  async sync(id: string): Promise<SyncResult> {
+    const folder = this.deps.registry.get(id);
+    if (!folder) throw new UserError("That folder is no longer in the list.");
+    const ac = new AbortController();
+    this.aborts.set(id, ac);
+    this.setBusy(id, "sync");
+    try {
+      const state = await this.classify(folder);
+      if (["exposed", "broken-gitlink", "tracked-and-nested", "missing", "not-applicable", "plain"].includes(state.kind)) {
+        throw new UserError(state.warnings[0]?.message ?? "This folder is not set up for syncing yet.");
+      }
+      const svc = this.services(folder, state);
+      let result: SyncResult;
+      if (svc.subtree) {
+        result = await this.syncSubtree(svc.subtree, ac.signal);
+        await this.deps.registry.update(id, { subtree: svc.subtree.record });
+      } else if (svc.repo) {
+        result = await syncRepo(svc.repo, this.deps.settings.pullStrategy, ac.signal);
+        if (svc.submodule && result.stopped !== "conflict") await this.followUpPointer(svc.submodule, result);
+      } else {
+        throw new UserError("This folder is not ready to sync. Check its status in the view.");
+      }
+      return result;
+    } finally {
+      this.aborts.delete(id);
+      this.setBusy(id, undefined);
+      await this.refresh(id);
+    }
+  }
+
+  /** Subtree sync: pull, then push (a conflicted pull stops before the push). */
+  private async syncSubtree(ops: SubtreeOps, signal: AbortSignal): Promise<SyncResult> {
+    const pulled = await ops.pull(signal);
+    if (pulled.outcome === "conflict") {
+      return { pushed: 0, stopped: "conflict", summary: `Pulled with conflicts in ${pulled.conflicts.length} file(s). Nothing was pushed.` };
+    }
+    const unpushed = await ops.unpushedCount();
+    if (unpushed === 0) return { pushed: 0, summary: pulled.outcome === "updated" ? "Pulled the latest. Nothing to push." : "Already up to date." };
+    await ops.push(signal);
+    return { pushed: typeof unpushed === "number" ? unpushed : 1, summary: pulled.outcome === "updated" ? "Pulled and pushed." : summarize(undefined, typeof unpushed === "number" ? unpushed : 1, false) };
+  }
+
+  /** After a submodule sync, update the vault pointer automatically when the user asked for that. */
+  private async followUpPointer(ops: SubmoduleOps, result: SyncResult): Promise<void> {
+    if (!this.deps.settings.autoUpdatePointer) return;
+    try {
+      await ops.updateParentPointer();
+      result.summary += " Updated the vault pointer.";
+    } catch (e) {
+      if (!(e instanceof UnpushedPointerError)) throw e;
+    }
+  }
+
+  /** Syncs every folder in turn and reports each result (REQ-14.0.11). */
+  async syncAll(): Promise<SyncOutcome[]> {
+    const outcomes: SyncOutcome[] = [];
+    for (const f of this.deps.registry.list()) {
+      try {
+        outcomes.push({ id: f.id, path: f.path, ok: true, result: await this.sync(f.id) });
+      } catch (e) {
+        outcomes.push({ id: f.id, path: f.path, ok: false, error: describeError(e) });
+      }
+    }
+    return outcomes;
+  }
+
+  /**
+   * One auto-fetch round: fetch everything read-only, tell the UI about new
+   * remote commits once per change, and optionally pull when that is safe
+   * (REQ-14.0.5, 14.0.6, 14.0.9).
+   */
+  async autoFetchTick(): Promise<void> {
+    await this.fetchAll();
+    for (const snap of this.all()) {
+      const last = this.notified.get(snap.id) ?? 0;
+      if (snap.behind > last) {
+        this.notified.set(snap.id, snap.behind);
+        if (this.deps.settings.notifyOnIncoming) this.deps.onIncoming?.(snap);
+      } else if (snap.behind === 0) {
+        this.notified.delete(snap.id);
+      }
+      if (this.deps.settings.autoPullWhenSafe && this.isSafeToAutoPull(snap)) {
+        try {
+          const svc = this.services(snap.folder, snap.state);
+          if (svc.repo) {
+            await svc.repo.pull("ff-only");
+            await this.refresh(snap.id);
+          }
+        } catch {
+          // A failed opportunistic pull is not worth interrupting the user; the counts stay visible.
+        }
+      }
+    }
+  }
+
+  /** Clean working tree, behind but not ahead, nothing mid-merge: a fast-forward is all that can happen. */
+  private isSafeToAutoPull(s: FolderSnapshot): boolean {
+    const st = s.status;
+    if (!st || s.error || s.behind === 0 || s.ahead > 0) return false;
+    if (!["independent", "submodule", "standalone-no-parent"].includes(s.state.kind)) return false;
+    return st.staged.length + st.unstaged.length + st.untracked.length + st.conflicts.length === 0;
+  }
+
+  /** Starts the periodic auto-fetch using the configured interval (0 turns it off). */
+  startAutoFetch(): void {
+    this.stopAutoFetch();
+    const minutes = this.deps.settings.autoFetchMinutes;
+    if (!(minutes > 0)) return;
+    const sched = this.deps.scheduler ?? { setInterval: (f, ms) => setInterval(f, ms), clearInterval: (h) => clearInterval(h as ReturnType<typeof setInterval>) };
+    this.timer = sched.setInterval(() => void this.autoFetchTick(), minutes * 60_000);
+  }
+
+  /** Stops the timer and cancels running operations (called on unload). */
+  stopAutoFetch(): void {
+    if (this.timer !== undefined) {
+      const sched = this.deps.scheduler ?? { clearInterval: (h: unknown) => clearInterval(h as ReturnType<typeof setInterval>) };
+      sched.clearInterval(this.timer);
+      this.timer = undefined;
+    }
+  }
+
+  /** Releases timers and aborts anything running. */
+  dispose(): void {
+    this.stopAutoFetch();
+    for (const ac of this.aborts.values()) ac.abort();
+    this.listeners.clear();
+  }
+}

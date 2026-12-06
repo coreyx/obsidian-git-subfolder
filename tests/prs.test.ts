@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { HttpError } from "../src/core/http";
-import { listPullRequests, type PullRequestDeps } from "../src/core/prs";
+import { describePullRequestState, listPullRequests, type PullRequestDeps, type PullRequestState } from "../src/core/prs";
 import type { ParsedRemote } from "../src/core/remoteLinks";
 import { ToolError, type RunResult, type ToolOptions } from "../src/git/runner";
 
@@ -152,5 +152,32 @@ describe("other hosts (TASK-10)", () => {
     expect(await listPullRequests(undefined, d)).toEqual({ kind: "unsupported-host" });
     expect(calls.tool).toHaveLength(0);
     expect(calls.http).toHaveLength(0);
+  });
+});
+
+describe("wording for each state (TASK-14)", () => {
+  const states: PullRequestState[] = [
+    { kind: "not-installed" }, { kind: "not-logged-in" }, { kind: "needs-token" }, { kind: "bad-token" },
+    { kind: "unsupported-host" }, { kind: "error", message: "The server answered 500." },
+  ];
+
+  it("gives every failure one sentence that says what to do, and a list needs none", () => {
+    const sentences = states.map((s) => describePullRequestState(s, github));
+    for (const t of sentences) expect(t, String(t)).toBeTruthy();
+    expect(new Set(sentences).size).toBe(states.length);
+    expect(describePullRequestState({ kind: "ok", items: [] }, github)).toBeUndefined();
+  });
+
+  it("points at the right fix for each one", () => {
+    expect(describePullRequestState({ kind: "not-installed" }, github)).toMatch(/gh/);
+    expect(describePullRequestState({ kind: "not-logged-in" }, github)).toMatch(/gh auth login/);
+    expect(describePullRequestState({ kind: "needs-token" }, forgejo)).toMatch(/Self-hosted servers/);
+    expect(describePullRequestState({ kind: "bad-token" }, forgejo)).toMatch(/secret/);
+    expect(describePullRequestState({ kind: "error", message: "boom" }, github)).toBe("boom");
+  });
+
+  it("tells a known host without support apart from an unlisted server", () => {
+    expect(describePullRequestState({ kind: "unsupported-host" }, { ...github, kind: "gitlab" })).toMatch(/GitHub and Forgejo only/);
+    expect(describePullRequestState({ kind: "unsupported-host" }, undefined)).toMatch(/not listed/);
   });
 });

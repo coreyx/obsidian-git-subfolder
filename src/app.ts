@@ -88,6 +88,7 @@ export class Core {
     await this.redetect();
     await this.store.refresh();
     await this.rediscover();
+    void this.store.refreshPullRequests();
   }
 
   /** Looks for submodules the user already has, so they can be added with one click (REQ-2.0.3). */

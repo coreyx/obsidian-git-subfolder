@@ -2,6 +2,7 @@ import { ItemView, Menu, Notice, setIcon, type WorkspaceLeaf } from "obsidian";
 import type { Core } from "../app";
 import type { FolderSnapshot } from "../core/store";
 import { latestRows } from "../core/latest";
+import { describePullRequestState } from "../core/prs";
 import { branchUrlFor, hostOfRemote, remoteBranchOf, remoteUrlFor, siteName } from "../core/remoteLinks";
 import type { HostKind } from "../settings";
 import { UnpushedPointerError } from "../core/submodule";
@@ -188,6 +189,7 @@ export class GitSubfolderView extends ItemView {
     this.renderLatestCommits(el, snap);
     this.renderModeCard(el, snap);
     this.renderIncoming(el, snap);
+    this.renderPullRequests(el, snap);
     if (st) {
       this.renderChanges(el, snap);
       this.renderCommit(el, snap);
@@ -263,6 +265,42 @@ export class GitSubfolderView extends ItemView {
       const dim = [when, r.note].filter(Boolean).join(", ");
       if (dim) row.createSpan({ cls: "gsf-dim", text: dim });
     }
+  }
+
+  /** Open pull requests, when the setting is on: a list of links, or one sentence saying why there is no list. */
+  private renderPullRequests(el: HTMLElement, snap: FolderSnapshot): void {
+    if (!this.core.host.settings.showPullRequests) return;
+    const view = this.core.store.pullRequestView(snap.id);
+    const parsed = snap.links?.parsed;
+    const card = el.createDiv({ cls: "gsf-card gsf-prs" });
+    const head = card.createDiv({ cls: "gsf-prs-head" });
+    const count = view.state?.kind === "ok" ? ` (${view.state.items.length})` : "";
+    head.createEl("h4", { text: `Pull requests${count}` });
+    button(head, { icon: view.loading ? "loader" : "refresh-cw", label: "Refresh pull requests", disabled: view.loading, onClick: () => this.core.refreshPullRequests(snap.id) });
+
+    if (!view.state) {
+      card.createEl("p", { cls: "gsf-dim", text: view.loading ? "Looking up pull requests…" : "Not looked up yet. Press Refresh, or sync." });
+      return;
+    }
+    const problem = describePullRequestState(view.state, parsed);
+    if (problem) {
+      card.createEl("p", { cls: view.state.kind === "error" ? "gsf-warn-text" : "", text: problem });
+    } else if (view.state.kind === "ok") {
+      if (view.state.items.length === 0) card.createEl("p", { cls: "gsf-dim", text: "No open pull requests." });
+      const list = card.createEl("ul", { cls: "gsf-pr-list" });
+      for (const pr of view.state.items) {
+        const li = list.createEl("li", { cls: "gsf-pr" });
+        const title = pr.title || "(no title)";
+        // The title is untrusted text from the remote; it is only ever set as text.
+        if (pr.url && parsed) externalLink(li, { text: `#${pr.number} ${title}`, href: pr.url, label: `Open pull request ${pr.number}: ${title} on ${siteName(parsed)}`, icon: false, cls: "gsf-pr-link" });
+        else li.createSpan({ cls: "gsf-pr-link", text: `#${pr.number} ${title}` });
+        const meta = li.createDiv({ cls: "gsf-pr-meta gsf-dim" });
+        if (pr.draft) badge(meta, "Draft");
+        const who = [pr.author && `by ${pr.author}`, pr.branch && `from ${pr.branch}`].filter(Boolean).join(" ");
+        if (who) meta.createSpan({ text: who });
+      }
+    }
+    if (view.at) card.createEl("p", { cls: "gsf-dim gsf-prs-when", text: `Checked ${relativeTime(Math.floor(view.at / 1000))}.` });
   }
 
   /** Asks what kind of server an unlisted host is, then adds it to the settings. */

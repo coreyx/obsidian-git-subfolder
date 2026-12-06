@@ -41,6 +41,13 @@
 .gsf-commit-label { min-width: 4.5em; color: var(--text-muted); }
 .gsf-hash { font-family: var(--font-monospace); }
 .gsf-commit-subject { flex: 1 1 10em; min-width: 0; overflow-wrap: anywhere; }
+.gsf-prs-head { display: flex; align-items: center; justify-content: space-between; gap: var(--size-2-3); }
+.gsf-prs-head h4 { margin: 0; }
+.gsf-pr-list { list-style: none; margin: var(--size-2-2) 0; padding: 0; display: flex; flex-direction: column; gap: var(--size-2-3); }
+.gsf-pr { min-width: 0; }
+.gsf-pr-link { overflow-wrap: anywhere; }
+.gsf-pr-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--size-2-2); min-width: 0; overflow-wrap: anywhere; }
+.gsf-prs-when { margin: 0; font-size: var(--font-smaller); }
 .gsf-link-off { color: var(--text-normal); cursor: help; text-decoration: underline dotted var(--text-faint); }
 .gsf-warn-text { color: var(--text-warning, var(--color-orange)); }
 

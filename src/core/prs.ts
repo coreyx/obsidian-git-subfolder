@@ -151,3 +151,24 @@ async function listFromForgejo(remote: ParsedRemote, deps: PullRequestDeps, sign
     })),
   };
 }
+
+/**
+ * One plain sentence for a state that is not a list of pull requests, saying
+ * what is wrong and what to do. Written here, away from the view, so every
+ * state's wording is tested.
+ * @param state What the lookup found.
+ * @param remote The folder's remote, to tell an unlisted server from one that has no pull request support.
+ * @returns `undefined` for a successful lookup, which the view draws as a list.
+ */
+export function describePullRequestState(state: PullRequestState, remote: ParsedRemote | undefined): string | undefined {
+  switch (state.kind) {
+    case "ok": return undefined;
+    case "not-installed": return "The GitHub CLI (gh) was not found. Install it, or set its path in the plugin's settings, then press Refresh.";
+    case "not-logged-in": return "The GitHub CLI is not signed in. Run gh auth login in a terminal, then press Refresh.";
+    case "needs-token": return "This server needs an access token to list pull requests. Add one under Self-hosted servers in the plugin's settings, then press Refresh.";
+    case "bad-token": return "The server did not accept the token. Check that the secret chosen in the plugin's settings holds a token that can read this repository.";
+    case "unsupported-host":
+      return remote ? "Pull requests are listed for GitHub and Forgejo only." : "This server is not listed in the plugin's settings, so its pull requests cannot be listed.";
+    case "error": return state.message;
+  }
+}

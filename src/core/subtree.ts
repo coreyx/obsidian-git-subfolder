@@ -1,4 +1,5 @@
 import { rm } from "node:fs/promises";
+import { parseRenameStatus, type ChangeSet } from "./renames";
 import { resolve, sep } from "node:path";
 import { GitError, UserError, classifyStderr, explain } from "../git/errors";
 import type { ParentGuard } from "../git/guard";
@@ -37,6 +38,18 @@ export class SubtreeOps {
     private readonly folder: string,
     readonly record: SubtreeRecord,
   ) {}
+
+  /** The vault repository's HEAD, which a subtree pull moves forward. */
+  async headSha(): Promise<string | undefined> {
+    const r = await this.guard.readQuery(["rev-parse", "--verify", "-q", "HEAD"], { allowFailure: true });
+    return r.code === 0 ? r.stdout.trim() : undefined;
+  }
+
+  /** What moved inside this subtree between two vault commits, read-only. Paths start at the vault repository's root. */
+  async changesBetween(before: string, after: string): Promise<ChangeSet> {
+    const r = await this.guard.readQuery(["diff", "-M", "--name-status", "-z", before, after, "--", this.folder], { allowFailure: true });
+    return r.code === 0 ? parseRenameStatus(r.stdout) : { renames: [], deleted: [], added: [], modified: [] };
+  }
 
   /** Lists modified tracked files in the whole vault repository, split by location. */
   async pullReadiness(): Promise<PullReadiness> {

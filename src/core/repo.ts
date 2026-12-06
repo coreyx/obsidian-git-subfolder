@@ -1,4 +1,5 @@
 import { rm } from "node:fs/promises";
+import { parseRenameStatus, type ChangeSet } from "./renames";
 import { resolve, sep } from "node:path";
 import { GitError, UserError, classifyStderr, explain } from "../git/errors";
 import { assertWritable, findBusyMarkers, type BusyMarker } from "../git/locks";
@@ -360,6 +361,15 @@ export class NestedRepo {
   async headSha(): Promise<string | undefined> {
     const r = await this.read(["rev-parse", "--verify", "-q", "HEAD"], { allowFailure: true });
     return r.code === 0 ? r.stdout.trim() : undefined;
+  }
+
+  /**
+   * What moved between two commits, read-only. Paths start at this repository's root.
+   * Git reports a rename only when it is similar enough, so a heavily edited move shows as a delete and an add.
+   */
+  async changesBetween(before: string, after: string): Promise<ChangeSet> {
+    const r = await this.read(["diff", "-M", "--name-status", "-z", before, after], { allowFailure: true });
+    return r.code === 0 ? parseRenameStatus(r.stdout) : { renames: [], deleted: [], added: [], modified: [] };
   }
 
   /** True when a remote-tracking branch contains the commit (it exists on the remote as far as we last fetched). */

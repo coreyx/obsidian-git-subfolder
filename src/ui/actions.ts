@@ -167,11 +167,13 @@ export class Actions {
     await this.attempt(async () => {
       const svc = this.core.store.services(snapshot.folder, snapshot.state);
       if (svc.subtree) {
-        const r = await svc.subtree.pull();
+        const ops = svc.subtree;
+        const r = await this.core.store.trackPull(snapshot.folder, svc, () => ops.pull());
         new Notice(r.outcome === "conflict" ? `Pulled with conflicts in ${r.conflicts.length} file(s).` : r.outcome === "updated" ? "Pulled the latest." : "Already up to date.");
       } else if (svc.repo) {
-        await svc.repo.fetch();
-        const r = await svc.repo.pull(this.core.host.settings.pullStrategy);
+        const repo = svc.repo;
+        await repo.fetch();
+        const r = await this.core.store.trackPull(snapshot.folder, svc, () => repo.pull(this.core.host.settings.pullStrategy));
         new Notice(r.outcome === "conflict" ? `Pulled with conflicts in ${r.conflicts.length} file(s).` : r.outcome === "updated" ? `Pulled ${r.commits} commit(s).` : "Already up to date.");
       }
       await this.core.store.refresh(snapshot.id);

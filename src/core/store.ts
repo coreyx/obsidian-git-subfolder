@@ -9,6 +9,7 @@ import { classifyFolder, type FolderState } from "./classify";
 import type { EnvState } from "./detect";
 import { absFromVault, repoRel, type PathModel } from "./paths";
 import type { FolderRegistry } from "./registry";
+import { vaultMoves, type PathContext, type VaultMove } from "./renames";
 import { listPullRequests, type PullRequestDeps, type PullRequestState } from "./prs";
 import { NestedRepo, type Incoming, type LatestCommits, type RepoStatus } from "./repo";
 import { SubmoduleOps, UnpushedPointerError, type PointerStatus } from "./submodule";
@@ -78,6 +79,24 @@ export interface StoreDeps {
   pullRequests?: PullRequestDeps;
 }
 
+/** Files a pull moved or removed inside a folder, as vault paths. */
+export interface PullMoves {
+  folderId: string;
+  folderPath: string;
+  moves: VaultMove[];
+  removed: string[];
+}
+
+/**
+ * Lets the interface look at the vault just before and just after a pull that
+ * changed files, so it can find links the pull broke. Optional: without it the
+ * store only records what moved.
+ */
+export interface PullHooks {
+  before(folder: ManagedFolder): Promise<void>;
+  after(folder: ManagedFolder, moves: PullMoves): Promise<void>;
+}
+
 /** What the view knows about a folder's pull requests. */
 export interface PullRequestView {
   /** The last answer, if any lookup has finished. */
@@ -114,6 +133,8 @@ export class FolderStore {
   private aborts = new Map<string, AbortController>();
   private notified = new Map<string, number>();
   private timer: unknown;
+  /** Set by the interface; called around every pull. */
+  pullHooks?: PullHooks;
   private prState = new Map<string, { state: PullRequestState; at: number }>();
   /** Pull request lookups running now, one per folder. */
   private prRuns = new Map<string, { ac: AbortController; done: Promise<void> }>();
@@ -125,6 +146,41 @@ export class FolderStore {
   subscribe(cb: () => void): () => void {
     this.listeners.add(cb);
     return () => this.listeners.delete(cb);
+  }
+
+  /**
+   * Runs an operation that may pull, and works out what it moved. The commit before
+   * and after are compared read-only with Git's rename detection; nothing is written.
+   * Never throws because of the tracking itself.
+   */
+  async trackPull<T>(folder: ManagedFolder, svc: FolderServices, run: () => Promise<T>): Promise<T> {
+    const head = async (): Promise<string | undefined> => {
+      try {
+        return svc.repo ? await svc.repo.headSha() : svc.subtree ? await svc.subtree.headSha() : undefined;
+      } catch {
+        return undefined;
+      }
+    };
+    const before = await head();
+    if (before) await this.pullHooks?.before(folder).catch(() => undefined);
+    try {
+      return await run();
+    } finally {
+      const after = await head();
+      if (before && after && before !== after) await this.reportMoves(folder, svc, before, after);
+    }
+  }
+
+  private async reportMoves(folder: ManagedFolder, svc: FolderServices, before: string, after: string): Promise<void> {
+    try {
+      const changes = svc.repo ? await svc.repo.changesBetween(before, after) : svc.subtree ? await svc.subtree.changesBetween(before, after) : undefined;
+      if (!changes) return;
+      const ctx: PathContext = { folderPath: folder.path, fromRepoRoot: !svc.repo, repoOffset: this.deps.getEnv().parent.model?.offset };
+      const { moves, removed } = vaultMoves(changes, ctx);
+      await this.pullHooks?.after(folder, { folderId: folder.id, folderPath: folder.path, moves, removed });
+    } catch {
+      // Finding moved files is a courtesy; a failure here must never turn a good pull into an error.
+    }
   }
 
   /** What to show for a folder's pull requests. */
@@ -386,10 +442,12 @@ export class FolderStore {
       const svc = this.services(folder, state);
       let result: SyncResult;
       if (svc.subtree) {
-        result = await this.syncSubtree(svc.subtree, ac.signal);
+        const ops = svc.subtree;
+        result = await this.trackPull(folder, svc, () => this.syncSubtree(ops, ac.signal));
         await this.deps.registry.update(id, { subtree: svc.subtree.record });
       } else if (svc.repo) {
-        result = await syncRepo(svc.repo, this.deps.settings.pullStrategy, ac.signal);
+        const repo = svc.repo;
+        result = await this.trackPull(folder, svc, () => syncRepo(repo, this.deps.settings.pullStrategy, ac.signal));
         if (svc.submodule && result.stopped !== "conflict") await this.followUpPointer(svc.submodule, result);
       } else {
         throw new UserError("This folder is not ready to sync. Check its status in the view.");
@@ -458,7 +516,8 @@ export class FolderStore {
         try {
           const svc = this.services(snap.folder, snap.state);
           if (svc.repo) {
-            await svc.repo.pull("ff-only");
+            const repo = svc.repo;
+            await this.trackPull(snap.folder, svc, () => repo.pull("ff-only"));
             await this.refresh(snap.id);
           }
         } catch {

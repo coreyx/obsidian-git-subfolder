@@ -24,7 +24,7 @@ export interface ChangeSet {
  * Parses `git diff -M --name-status -z` output.
  * A copy is treated as an addition, since the original is still there.
  */
-export function parseNameStatus(output: string): ChangeSet {
+export function parseRenameStatus(output: string): ChangeSet {
   const out: ChangeSet = { renames: [], deleted: [], added: [], modified: [] };
   const tokens = output.split("\0");
   for (let i = 0; i < tokens.length; i++) {

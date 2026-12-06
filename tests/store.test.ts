@@ -1,12 +1,12 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { createServer, type Server } from "node:http";
 import type { Socket } from "node:net";
-import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { appendFileSync, mkdirSync, existsSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { detectEnvironment, type EnvState } from "../src/core/detect";
 import { FolderRegistry } from "../src/core/registry";
 import type { PullRequestDeps } from "../src/core/prs";
-import { FolderStore, type FolderSnapshot, type StoreDeps } from "../src/core/store";
+import { FolderStore, type FolderSnapshot, type PullMoves, type StoreDeps } from "../src/core/store";
 import { RepoQueue } from "../src/git/queue";
 import { DEFAULT_SETTINGS, normalizeSettings, type PluginSettings } from "../src/settings";
 import { Sandbox, git, hasSubtree, makeRunner, write } from "./fixtures";
@@ -464,5 +464,76 @@ describe("Pull request lookups in the store (TASK-11)", () => {
     await v.store.refreshPullRequests(v.folders.Agent!.id);
     expect(d.calls).toHaveLength(0);
     expect(v.store.pullRequestView(v.folders.Agent!.id).state).toEqual({ kind: "unsupported-host" });
+  });
+});
+
+describe("Tracking what a pull moved (link-repair TASK-2)", () => {
+  /** Pushes a rename from the agent's clone, the way a remote author or a script would. */
+  function agentMove(agent: string, from: string, to: string, edit?: string): void {
+    mkdirSync(dirname(join(agent, to)), { recursive: true });
+    git(agent, "mv", from, to);
+    if (edit) appendFileSync(join(agent, to), edit);
+    git(agent, "add", "-A");
+    git(agent, "commit", "-q", "-m", "move");
+    git(agent, "push", "-q");
+  }
+
+  /** Records the hook calls in order. */
+  function hooks(v: Awaited<ReturnType<typeof vaultWith>>) {
+    const calls: string[] = [];
+    const seen: PullMoves[] = [];
+    v.store.pullHooks = {
+      before: async () => { calls.push("before"); },
+      after: async (_f, m) => { calls.push("after"); seen.push(m); },
+    };
+    return { calls, seen };
+  }
+
+  it("reports a move to another folder and a rename in place, as vault paths, after a sync", async () => {
+    const v = await vaultWith(["Agent"]);
+    const f = v.folders.Agent!;
+    const h = hooks(v);
+    agentMove(f.agent, "shared.md", "sub/shared.md");
+    await v.store.sync(f.id);
+    expect(h.calls).toEqual(["before", "after"]);
+    expect(h.seen[0]!.moves).toEqual([{ from: "Agent/shared.md", to: "Agent/sub/shared.md", similarity: 100 }]);
+    agentMove(f.agent, "README.md", "README2.md");
+    await v.store.sync(f.id);
+    expect(h.seen[1]!.moves.map((m) => `${m.from}>${m.to}`)).toEqual(["Agent/README.md>Agent/README2.md"]);
+  });
+
+  it("reports a folder move as one move per file, and a case-only rename", async () => {
+    const v = await vaultWith(["Agent"]);
+    const f = v.folders.Agent!;
+    const h = hooks(v);
+    agentMove(f.agent, "README.md", "docs/README.md");
+    agentMove(f.agent, "shared.md", "docs/shared.md");
+    await v.store.sync(f.id);
+    expect(h.seen[0]!.moves.map((m) => m.to).sort()).toEqual(["Agent/docs/README.md", "Agent/docs/shared.md"]);
+    agentMove(f.agent, "docs/README.md", "docs/Readme.md");
+    await v.store.sync(f.id);
+    expect(h.seen[1]!.moves.map((m) => m.to)).toEqual(["Agent/docs/Readme.md"]);
+  });
+
+  it("reports a move that also edits the file with Git's similarity, or as a removal when too different", async () => {
+    const v = await vaultWith(["Agent"]);
+    const f = v.folders.Agent!;
+    const h = hooks(v);
+    agentMove(f.agent, "shared.md", "sub/shared.md", "a few more words\n");
+    await v.store.sync(f.id);
+    const m = h.seen[0]!;
+    expect(m.moves.length + m.removed.length).toBeGreaterThan(0);
+    if (m.moves[0]) expect(m.moves[0].similarity).toBeLessThan(100);
+  });
+
+  it("does not report moves when the pull changed nothing, and never fails the sync if a hook throws", async () => {
+    const v = await vaultWith(["Agent"]);
+    const f = v.folders.Agent!;
+    const h = hooks(v);
+    await v.store.sync(f.id);
+    expect(h.calls).toEqual(["before"]);
+    v.store.pullHooks = { before: async () => { throw new Error("boom"); }, after: async () => { throw new Error("boom"); } };
+    agentMove(f.agent, "shared.md", "sub/shared.md");
+    await expect(v.store.sync(f.id)).resolves.toMatchObject({ summary: expect.stringMatching(/Pulled/) });
   });
 });

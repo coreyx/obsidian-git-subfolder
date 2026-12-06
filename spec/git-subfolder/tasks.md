@@ -213,7 +213,7 @@ The plugin passes in a real Obsidian, meets the quality targets, and a BRAT-inst
     3. Run once without obsidian-git installed and once with it installed with "update submodules" on, and check the notices.
     4. Record anything that cannot be automated as exact manual steps for the walkthrough.
 
-- [ ] **TASK-25: Quality gates**
+- [x] **TASK-25: Quality gates**
   - **Associated Acceptance Criteria**: `12.1`, `12.2`, `9.5`
   - **Concrete Steps**:
     1. Run the full suite with coverage and meet the targets in the testing standards, raising tests where critical code falls short.

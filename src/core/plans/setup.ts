@@ -35,6 +35,8 @@ export interface SetupSpec {
   excludeFile?: ExcludeFile;
   /** Submodule: also commit `.gitmodules` and the pointer in the vault repository. */
   commitParent?: boolean;
+  /** The folder is already listed in the plugin: update that entry instead of adding one. */
+  existingId?: string;
 }
 
 /** Facts read from the disk and Git before planning, so the planner itself stays pure. */
@@ -156,8 +158,8 @@ export function planSetup(spec: SetupSpec, facts: SetupFacts, ctx: PlanContext):
   const registerStep = (extra: { subtree?: SubtreeRecord } = {}, exclude?: { file: ExcludeFile; line: string }): PlanStep => ({
     id: "register", title: "Add the folder to Git Subfolder", target: "registry", commands: [], effects: ["Lists the folder in the plugin so it appears in the view."], destructive: false,
     async run(c) {
-      const f = await c.registry.add(spec.path, spec.mode, extra);
-      if (exclude) await c.registry.update(f.id, { exclude });
+      const id = spec.existingId ?? (await c.registry.add(spec.path, spec.mode, extra)).id;
+      await c.registry.update(id, { mode: spec.mode, ...extra, ...(exclude ? { exclude } : {}) });
     },
   });
 

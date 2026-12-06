@@ -161,7 +161,7 @@ The plans for every mode, source and outcome exist, run through one executor, an
     2. Complete the submodule removal path (deinit, index-only removal, `.gitmodules` and `.git/config` sections, `.git/modules`, gitfile) without creating a parent commit unless the option is ticked.
     3. Test that after "keep the files" a following `git add -A && git commit` records plain files with no warning in all modes, that "remove" leaves no remnant and that `git submodule status` and `git fsck` are clean.
 
-- [ ] **TASK-19: Exposed nested repository repair**
+- [x] **TASK-19: Exposed nested repository repair**
   - **Associated Acceptance Criteria**: `9.6`, `9.7`
   - **Concrete Steps**:
     1. Implement the one-click "Make independent" fix (exclude line and, when needed, index-only removal) for an exposed repository.

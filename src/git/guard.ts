@@ -219,10 +219,14 @@ export class ParentGuard {
     await this.write(["merge", "--abort"], { scope: { folder }, allow: ["MERGE_HEAD"] });
   }
 
-  /** Removes a path from the parent's index only; files on disk are untouched. */
+  /**
+   * Removes a path from the parent's index only; files on disk are untouched.
+   * `-f` is needed when a gitlink was staged but never committed, and is safe
+   * with `--cached`, which never touches the working tree.
+   */
   async removeFromIndex(folder: string, path: string): Promise<void> {
     this.checkPaths(folder, [path]);
-    await this.write(["rm", "-r", "--cached", "--ignore-unmatch", "-q", "--", path], { scope: { folder } });
+    await this.write(["rm", "-r", "--cached", "-f", "--ignore-unmatch", "-q", "--", path], { scope: { folder } });
   }
 
   /**

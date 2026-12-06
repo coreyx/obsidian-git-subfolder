@@ -106,7 +106,11 @@ export interface ExecuteHooks {
 
 /** Message of an unknown thrown value. */
 function messageOf(e: unknown): string {
-  return e instanceof Error ? e.message : String(e);
+  if (!(e instanceof Error)) return String(e);
+  // Git errors carry a friendly message and the raw stderr; show both so a failed step says why.
+  const stderr = (e as { stderr?: unknown }).stderr;
+  const detail = typeof stderr === "string" ? (stderr.trim().split(String.fromCharCode(10))[0] ?? "").trim() : "";
+  return detail && !e.message.includes(detail) ? `${e.message} (${detail})` : e.message;
 }
 
 /** Runs the preflight checks, never throwing: a crashing check counts as failed. */

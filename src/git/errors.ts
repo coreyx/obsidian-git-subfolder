@@ -17,6 +17,7 @@ export type GitErrorKind =
   | "NoUpstream"
   | "SubtreeMissing"
   | "NothingToCommit"
+  | "NoIdentity"
   | "Timeout"
   | "Cancelled"
   | "Blocked"
@@ -92,6 +93,8 @@ export function explain(kind: GitErrorKind): string {
       return "This Git installation does not include the subtree command.";
     case "NothingToCommit":
       return "There is nothing to commit.";
+    case "NoIdentity":
+      return "Git needs your name and email before it can commit. Set user.name and user.email in your Git configuration (for example: git config --global user.name \"Your Name\").";
     case "Timeout":
       return "Git took too long and was stopped.";
     case "Cancelled":
@@ -100,5 +103,14 @@ export function explain(kind: GitErrorKind): string {
       return "This command was blocked to protect your vault repository.";
     default:
       return "Git reported an error.";
+  }
+}
+
+/** A problem with what the user asked for (not a Git failure), such as an empty commit message. */
+export class UserError extends Error {
+  /** @param message Text safe to show directly to the user. */
+  constructor(message: string) {
+    super(message);
+    this.name = "UserError";
   }
 }

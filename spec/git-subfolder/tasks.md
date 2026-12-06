@@ -90,7 +90,7 @@ Environment and folder classification are correct, folders can be registered, an
 
 All three modes can show status, commit, pull, push and sync, with parent safety intact.
 
-- [ ] **TASK-10: Status, staging, commit and diff**
+- [x] **TASK-10: Status, staging, commit and diff**
   - **Associated Acceptance Criteria**: `4.1`, `4.3`, `4.6`, `11.3`
   - **Concrete Steps**:
     1. Implement `core/repo.ts` status, stage, unstage, discard, diff and commit for a folder's own repository (independent and submodule).

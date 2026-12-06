@@ -180,7 +180,7 @@ Everything above is reachable from a clear, accessible interface with the entry 
     3. Subscribe to `FolderStore` events and debounced vault events; use Obsidian theme variables only.
     4. Make controls keyboard-operable with accessible names, and states non-colour-only.
 
-- [ ] **TASK-21: Entry points and commands**
+- [x] **TASK-21: Entry points and commands**
   - **Associated Acceptance Criteria**: `3.1`, `3.2`, `3.3`, `14.6`
   - **Concrete Steps**:
     1. Register the ribbon icon (opens the view, context menu with "Sync all"), the commands (open, add folder, commit, pull, push, refresh, sync active, sync all, fetch all, pull active, push active), the file-explorer folder context item, and the optional status-bar item that syncs on click.
@@ -194,7 +194,7 @@ Everything above is reachable from a clear, accessible interface with the entry 
     2. Implement the finish wizard with the two headline outcomes, the secondary choices, the warnings about parent history, and typed confirmation for removal.
     3. Show the run progress and the final done / failed / not run report with the archive location.
 
-- [ ] **TASK-23: Settings tab and diagnostics**
+- [x] **TASK-23: Settings tab and diagnostics**
   - **Associated Acceptance Criteria**: `11.1`, `11.4`
   - **Concrete Steps**:
     1. Implement `ui/settingsTab.ts` with every setting in REQ-11.0.1 and the sync settings (auto-fetch interval, notify, pull when safe, pointer follow-up, pull strategy, backup directory).

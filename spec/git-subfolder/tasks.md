@@ -113,7 +113,7 @@ All three modes can show status, commit, pull, push and sync, with parent safety
     2. Warn when the submodule's HEAD is not on its remote before the parent pointer is committed or pushed.
     3. Test that pointer update stages exactly the submodule path with other staged parent files untouched, an uninitialized clone, the unpushed warning and the detached HEAD fix.
 
-- [ ] **TASK-13: Subtree operations**
+- [x] **TASK-13: Subtree operations**
   - **Associated Acceptance Criteria**: `6.1`, `6.2`, `6.3`, `6.4`, `9.1`
   - **Concrete Steps**:
     1. Implement `core/subtree.ts`: stored remote, branch and squash; pull and push through the guard; the whole-tree clean check and file listing from design D5; unpushed count or "unknown".

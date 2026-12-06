@@ -13,6 +13,10 @@ export interface SubtreeRecord {
   branch: string;
   /** Squash the remote's history into one commit per pull (default). */
   squash: boolean;
+  /** Remote commit seen after the last pull or push; lets the UI say "the remote has moved". */
+  lastRemoteSha?: string;
+  /** Vault repository HEAD when this folder was last pushed; unpushed work is counted from here. */
+  lastPushedHead?: string;
 }
 
 /** The single line this plugin added to an exclude file, so it can be removed exactly. */
@@ -98,6 +102,8 @@ function normalizeFolder(raw: unknown): ManagedFolder | null {
   const folder: ManagedFolder = { id: raw.id, path: raw.path, mode };
   if (isObject(raw.subtree) && typeof raw.subtree.remote === "string" && typeof raw.subtree.branch === "string") {
     folder.subtree = { remote: raw.subtree.remote, branch: raw.subtree.branch, squash: raw.subtree.squash !== false };
+    if (typeof raw.subtree.lastRemoteSha === "string") folder.subtree.lastRemoteSha = raw.subtree.lastRemoteSha;
+    if (typeof raw.subtree.lastPushedHead === "string") folder.subtree.lastPushedHead = raw.subtree.lastPushedHead;
   }
   if (isObject(raw.exclude) && typeof raw.exclude.line === "string") {
     folder.exclude = { file: raw.exclude.file === "gitignore" ? "gitignore" : "info-exclude", line: raw.exclude.line };

@@ -34,6 +34,7 @@ describe("deny list (assertAllowedOnParent)", () => {
     [["restore", "."]],
     [["rebase", "main"]],
     [["merge", "x"]],
+    [["merge", "--abort", "x"]],
     [["pull"]],
     [["rm", "-r", "--cached", "--", "Other"]],
     [["submodule", "deinit", "--all"]],
@@ -55,6 +56,7 @@ describe("deny list (assertAllowedOnParent)", () => {
     [["submodule", "add", "https://example.com/r.git", "Agent"]],
     [["subtree", "pull", "--prefix=Agent", "https://example.com/r.git", "main"]],
     [["-c", "core.quotepath=false", "ls-files", "-s"]],
+    [["merge", "--abort"]],
   ])("allows %j", (args) => {
     expect(blocked(args)).not.toThrow();
   });

@@ -62,6 +62,8 @@ function block(reason: string, args: readonly string[]): never {
 export function assertAllowedOnParent(args: readonly string[], scope: Scope): void {
   const { verb, rest } = splitVerb(args);
   if (!verb) block("empty command", args);
+  // Abandoning an unfinished merge is the one use of `merge` we allow; it never creates history.
+  if (verb === "merge" && rest.length === 1 && rest[0] === "--abort") return;
   if (FORBIDDEN_VERBS.has(verb)) block(`'${verb}' is never run on the vault repository`, args);
   if (READ_VERBS.has(verb)) return;
 
@@ -210,6 +212,11 @@ export class ParentGuard {
       ["commit", "-m", message, "--only", "--pathspec-from-file=-", "--pathspec-file-nul"],
       { scope: { folder, extra }, stdin: all.join("\0") },
     );
+  }
+
+  /** Abandons an unfinished merge in the parent (for example a conflicted subtree pull). */
+  async abortMerge(folder: string): Promise<void> {
+    await this.write(["merge", "--abort"], { scope: { folder }, allow: ["MERGE_HEAD"] });
   }
 
   /** Removes a path from the parent's index only; files on disk are untouched. */

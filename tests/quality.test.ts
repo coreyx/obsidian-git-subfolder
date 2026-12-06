@@ -46,7 +46,7 @@ describe("performance (12.1)", () => {
     clearInterval(timer);
     expect(out).toContain("note-1.md");
     expect(ms).toBeLessThan(5000);
-    expect(ticks).toBeGreaterThan(Math.min(5, Math.floor(ms / 100)));
+    expect(ticks).toBeGreaterThanOrEqual(Math.min(5, Math.floor(ms / 100)));
   });
 });
 

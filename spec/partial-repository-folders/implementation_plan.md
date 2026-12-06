@@ -45,7 +45,7 @@ Lets a managed folder hold only chosen folders and files of a remote repository,
 
 #### [MODIFY] `src/core/repo.ts`
 - [x] **TASK-3:** `NestedRepo.sparsePaths()` returns the chosen folders when sparse checkout is on, or `undefined` (reads `core.sparseCheckout` and `git sparse-checkout list`; no stored copy, so a repository set up by hand is recognized too). `incoming`, `latestCommits`, `changesBetween` and the behind count shown to the user take an optional list of paths and restrict their `git log`/`git diff` to it with a `--` pathspec; the store passes the list when there is one. `status` needs no change: files outside the checkout are marked skip-worktree and Git does not list them. Tests with real sparse repositories cover: status excludes files outside, an upstream commit that changes only outside paths is not listed as incoming, a commit that changes both lists only the inside files, a pull materializes new inside files and no outside ones, and `changesBetween` ignores outside renames.
-- [ ] **TASK-4:** `NestedRepo.setSparsePaths(paths)` changes the chosen folders (`git sparse-checkout set --no-cone …`). It refuses, with a message, when a folder being removed has uncommitted changes, and returns which paths were added and removed. Tests cover adding, removing, and refusing with a dirty file.
+- [x] **TASK-4:** `NestedRepo.setSparsePaths(paths)` changes the chosen folders (`git sparse-checkout set --no-cone …`). It refuses, with a message, when a folder being removed has uncommitted changes, and returns which paths were added and removed. Tests cover adding, removing, and refusing with a dirty file.
 
 ### Interface
 

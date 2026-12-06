@@ -85,4 +85,29 @@ describe("a partial checkout (partial-repository-folders TASK-3)", () => {
     expect(latest.local?.sha).not.toBe(after);
     expect(latest.remote?.sha).not.toBe(after);
   });
+
+  it("changes the included paths, bringing files in and taking them out", async () => {
+    const w = world();
+    expect(await w.repo.setSparsePaths(["docs", "code"], false)).toEqual({ added: ["code"], removed: ["README.md"] });
+    expect(existsSync(join(w.dir, "code/x.js"))).toBe(true);
+    expect(existsSync(join(w.dir, "README.md"))).toBe(false);
+    expect(await w.repo.sparsePaths()).toEqual(["docs", "code"]);
+    await w.repo.setSparsePaths(["docs"], true);
+    expect(existsSync(join(w.dir, "code"))).toBe(false);
+  });
+
+  it("refuses to hide a folder that has uncommitted changes, and changes nothing", async () => {
+    const w = world();
+    write(join(w.dir, "docs/a.md"), "edited"+String.fromCharCode(10));
+    await expect(w.repo.setSparsePaths(["README.md"], false)).rejects.toThrow(/not committed/);
+    expect(await w.repo.sparsePaths()).toEqual(["docs", "README.md"]);
+    expect(existsSync(join(w.dir, "docs/a.md"))).toBe(true);
+  });
+
+  it("refuses on a repository that is not a partial checkout", async () => {
+    const w = world();
+    const whole = new NestedRepo({ runner: makeRunner(), queue: new RepoQueue() }, sb!.clone(sb!.path("remote.git"), "whole2"));
+    await expect(whole.setSparsePaths(["docs"], false)).rejects.toThrow(/not a partial/);
+    void w;
+  });
 });

@@ -8,7 +8,7 @@ import { LOG_FORMAT, parseLog, parseNameStatus, parseStatusV2, type BranchInfo, 
 import type { RepoQueue } from "../git/queue";
 import type { GitRunner, RunResult } from "../git/runner";
 import type { PullStrategy } from "../settings";
-import { parseSparseList, pathspecs } from "./sparse";
+import { parseSparseList, pathspecs, sparsePatterns } from "./sparse";
 
 /** A folder's repository state, grouped the way the UI shows it. */
 export interface RepoStatus {
@@ -456,6 +456,31 @@ export class NestedRepo {
     const list = await this.read(["sparse-checkout", "list"], { allowFailure: true });
     const paths = list.code === 0 ? parseSparseList(list.stdout) : [];
     return paths.length > 0 ? paths : undefined;
+  }
+
+  /**
+   * Changes which folders and files a partial checkout includes. Refuses, writing nothing,
+   * when something being removed has uncommitted changes, so no work is hidden from view.
+   * @param paths Folders and files to include, already cleaned.
+   * @param specdevship Whether to include the SpecDevShip folders as well.
+   * @returns the entries now included that were not, and the ones that no longer are.
+   * @throws UserError when the repository is not a partial checkout or a removed path has changes.
+   */
+  async setSparsePaths(paths: readonly string[], specdevship: boolean): Promise<{ added: string[]; removed: string[] }> {
+    const current = await this.sparsePaths();
+    if (!current) throw new UserError("This folder is not a partial checkout.");
+    const patterns = sparsePatterns(paths, specdevship);
+    const next = patterns.map((p) => p.slice(1));
+    const removed = current.filter((p) => !next.includes(p));
+    const added = next.filter((p) => !current.includes(p));
+    if (removed.length > 0) {
+      const dirty = await this.read(["status", "--porcelain", "-z", "--", ...pathspecs(removed)]);
+      if (dirty.stdout.trim().length > 0) {
+        throw new UserError(`${removed.join(", ")} has changes that are not committed. Commit or discard them first, so nothing is hidden from view.`);
+      }
+    }
+    await this.write(["sparse-checkout", "set", "--no-cone", ...patterns]);
+    return { added, removed };
   }
 
   /** Adds a remote. The URL must not contain credentials. */

@@ -51,7 +51,7 @@ None at this time. The one decision with an alternative, the minimum Obsidian ve
 ### Hosts and link building (no network)
 
 #### [MODIFY] `src/settings.ts`, `src/ui/settingsTab.ts`; [NEW] `src/core/hosts.ts`
-- [ ] **TASK-1:** Add `customHosts: { host, kind, webUrl?, tokenSecretId? }[]` and `showPullRequests` (default false) and `ghPath` (default empty) to the settings and `normalizeSettings`, so existing files keep working with no migration. `hosts.ts` holds the built-in hosts (`github.com`, `gitlab.com`, `bitbucket.org`, `codeberg.org` as Forgejo) and `resolveHost(host, settings)`. A host entry is validated and normalised: lowercase, no scheme, path or credentials, an `https` web address only, no duplicates.
+- [x] **TASK-1:** Add `customHosts: { host, kind, webUrl?, tokenSecretId? }[]` and `showPullRequests` (default false) and `ghPath` (default empty) to the settings and `normalizeSettings`, so existing files keep working with no migration. `hosts.ts` holds the built-in hosts (`github.com`, `gitlab.com`, `bitbucket.org`, `codeberg.org` as Forgejo) and `resolveHost(host, settings)`. A host entry is validated and normalised: lowercase, no scheme, path or credentials, an `https` web address only, no duplicates.
 - [ ] **TASK-2:** Settings page: a "Self-hosted servers" list to add, edit and remove hosts (host, kind, optional web address), and for a Forgejo host a token picker using Obsidian's `SecretComponent`, which stores only the secret's name. Also the pull request toggle with a plain explanation, and the `gh` path field. Raise `minAppVersion` in `manifest.json` (and `versions.json` on release) to 1.11.4.
 
 #### [NEW] `src/core/remoteLinks.ts`

@@ -1,3 +1,5 @@
+import { isBuiltinHost, normalizeHostName, normalizeWebUrl } from "./core/hosts";
+
 /**
  * Persisted plugin settings and the managed-folder registry data. Only what
  * Git cannot tell us is stored: which folders the user chose, and the subtree
@@ -37,6 +39,24 @@ export interface ManagedFolder {
   exclude?: ExcludeRecord;
 }
 
+/** The kind of Git host a remote lives on, which decides its web addresses and how pull requests are read. */
+export type HostKind = "github" | "gitlab" | "bitbucket" | "forgejo";
+
+/**
+ * A server the user told the plugin about, usually self-hosted. The token for
+ * pull requests is never stored here: `tokenSecretId` is only the *name* of a
+ * secret in Obsidian's secret storage.
+ */
+export interface CustomHost {
+  /** Lowercase host name without scheme, port or path, for example `git.example.com`. */
+  host: string;
+  kind: HostKind;
+  /** The server's web address when it is not simply `https://<host>` (a port or a sub-folder). */
+  webUrl?: string;
+  /** Name of the Obsidian secret holding an access token (Forgejo only). */
+  tokenSecretId?: string;
+}
+
 /** How a pull is performed. Rebase is deliberately not offered (design D10). */
 export type PullStrategy = "merge" | "ff-only";
 
@@ -62,6 +82,12 @@ export interface PluginSettings {
   autoPullWhenSafe: boolean;
   /** After syncing a submodule, update the parent pointer automatically. */
   autoUpdatePointer: boolean;
+  /** Show open pull requests for the selected folder (off by default; makes network calls). */
+  showPullRequests: boolean;
+  /** Path to the GitHub CLI; empty means find it. */
+  ghPath: string;
+  /** Servers beyond the built-in hosts. */
+  customHosts: CustomHost[];
   folders: ManagedFolder[];
 }
 
@@ -82,6 +108,9 @@ export const DEFAULT_SETTINGS: PluginSettings = {
   notifyOnIncoming: true,
   autoPullWhenSafe: false,
   autoUpdatePointer: false,
+  showPullRequests: false,
+  ghPath: "",
+  customHosts: [],
   folders: [],
 };
 
@@ -111,6 +140,19 @@ function normalizeFolder(raw: unknown): ManagedFolder | null {
   return folder;
 }
 
+/** Validates one stored server entry; returns `null` for anything malformed. */
+function normalizeCustomHost(raw: unknown): CustomHost | null {
+  if (!isObject(raw) || typeof raw.host !== "string") return null;
+  const host = normalizeHostName(raw.host);
+  const kind: HostKind | undefined = raw.kind === "github" || raw.kind === "gitlab" || raw.kind === "bitbucket" || raw.kind === "forgejo" ? raw.kind : undefined;
+  if (!host || !kind) return null;
+  const out: CustomHost = { host, kind };
+  const web = typeof raw.webUrl === "string" ? normalizeWebUrl(raw.webUrl) : undefined;
+  if (web) out.webUrl = web;
+  if (typeof raw.tokenSecretId === "string" && raw.tokenSecretId) out.tokenSecretId = raw.tokenSecretId;
+  return out;
+}
+
 /**
  * Turns whatever `loadData()` returned into valid settings. Unknown or
  * malformed fields fall back to defaults, so a hand-edited or older file never
@@ -131,6 +173,15 @@ export function normalizeSettings(raw: unknown): PluginSettings {
       folders.push(n);
     }
   }
+  const customHosts: CustomHost[] = [];
+  const seenHosts = new Set<string>();
+  for (const h of Array.isArray(raw.customHosts) ? raw.customHosts : []) {
+    const n = normalizeCustomHost(h);
+    if (n && !seenHosts.has(n.host) && !isBuiltinHost(n.host)) {
+      seenHosts.add(n.host);
+      customHosts.push(n);
+    }
+  }
   return {
     schemaVersion: SCHEMA_VERSION,
     gitPath: pick(raw.gitPath, d.gitPath, str),
@@ -144,6 +195,9 @@ export function normalizeSettings(raw: unknown): PluginSettings {
     notifyOnIncoming: pick(raw.notifyOnIncoming, d.notifyOnIncoming, bool),
     autoPullWhenSafe: pick(raw.autoPullWhenSafe, d.autoPullWhenSafe, bool),
     autoUpdatePointer: pick(raw.autoUpdatePointer, d.autoUpdatePointer, bool),
+    showPullRequests: pick(raw.showPullRequests, d.showPullRequests, bool),
+    ghPath: pick(raw.ghPath, d.ghPath, str),
+    customHosts,
     folders,
   };
 }

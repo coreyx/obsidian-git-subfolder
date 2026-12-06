@@ -106,7 +106,7 @@ All three modes can show status, commit, pull, push and sync, with parent safety
     3. Make credential failures non-interactive and classify them as `Auth`.
     4. Test against a local bare remote: round trip, a conflicting pull, a refused branch switch with a dirty tree, and an unreachable remote that fails fast.
 
-- [ ] **TASK-12: Submodule operations**
+- [x] **TASK-12: Submodule operations**
   - **Associated Acceptance Criteria**: `5.1`, `5.2`, `5.3`, `5.4`
   - **Concrete Steps**:
     1. Implement `core/submodule.ts`: pointer status (recorded vs HEAD, dirty pointer, initialized, detached), update parent pointer (stage only the path, optional scoped commit), update from remote, init and sync, check out the tracked branch.

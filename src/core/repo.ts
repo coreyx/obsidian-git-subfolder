@@ -284,6 +284,39 @@ export class NestedRepo {
     await this.write(create ? ["switch", "-c", name] : ["switch", name], { allow: [] });
   }
 
+  /**
+   * Checks out a branch, creating a local tracking branch from `origin/<name>`
+   * when it does not exist locally. Used to leave a detached HEAD.
+   */
+  async checkoutTracking(name: string): Promise<void> {
+    const local = (await this.read(["rev-parse", "--verify", "-q", `refs/heads/${name}`], { allowFailure: true })).code === 0;
+    await this.write(local ? ["switch", name] : ["switch", "--track", `origin/${name}`], { allow: [] });
+  }
+
+  /** True when a full ref name (for example `refs/remotes/origin/main`) exists. */
+  async refExists(ref: string): Promise<boolean> {
+    return (await this.read(["rev-parse", "--verify", "-q", ref], { allowFailure: true })).code === 0;
+  }
+
+  /** The branch the remote calls its default (from `origin/HEAD`), or `undefined` when unknown. */
+  async originDefaultBranch(): Promise<string | undefined> {
+    const r = await this.read(["symbolic-ref", "-q", "--short", "refs/remotes/origin/HEAD"], { allowFailure: true });
+    const name = r.stdout.trim();
+    return r.code === 0 && name.startsWith("origin/") ? name.slice("origin/".length) : undefined;
+  }
+
+  /** The commit HEAD points at, or `undefined` before the first commit. */
+  async headSha(): Promise<string | undefined> {
+    const r = await this.read(["rev-parse", "--verify", "-q", "HEAD"], { allowFailure: true });
+    return r.code === 0 ? r.stdout.trim() : undefined;
+  }
+
+  /** True when a remote-tracking branch contains the commit (it exists on the remote as far as we last fetched). */
+  async isOnRemote(sha: string): Promise<boolean> {
+    const r = await this.read(["branch", "-r", "--contains", sha], { allowFailure: true });
+    return r.code === 0 && r.stdout.trim() !== "";
+  }
+
   /** Names of configured remotes. */
   async remotes(): Promise<string[]> {
     return (await this.read(["remote"])).stdout.split("\n").filter(Boolean);

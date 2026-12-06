@@ -49,7 +49,7 @@ const RULES: ReadonlyArray<[RegExp, GitErrorKind]> = [
   [/not a git repository/i, "NotARepo"],
   [/is not a git command|'subtree' is not a git command|git: 'subtree'/i, "SubtreeMissing"],
   [/terminal prompts disabled|Authentication failed|could not read Username|could not read Password|Permission denied \(publickey|invalid credentials|HTTP Basic: Access denied|403|401/i, "Auth"],
-  [/non-fast-forward|\[rejected\]|fetch first|tip of your current branch is behind|Updates were rejected/i, "NonFastForward"],
+  [/not possible to fast-forward|Diverging branches|non-fast-forward|\[rejected\]|fetch first|tip of your current branch is behind|Updates were rejected/i, "NonFastForward"],
   [/CONFLICT|Automatic merge failed|unmerged files|Merge conflict/i, "MergeConflict"],
   [/working tree has modifications|would be overwritten|Please commit your changes or stash|local changes/i, "DirtyTree"],
   [/no upstream|has no upstream branch|no tracking information|no such ref was fetched/i, "NoUpstream"],

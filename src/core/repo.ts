@@ -1,10 +1,11 @@
 import { rm } from "node:fs/promises";
 import { resolve, sep } from "node:path";
-import { GitError, UserError } from "../git/errors";
-import { assertWritable, type BusyMarker } from "../git/locks";
-import { parseStatusV2, type BranchInfo, type StatusChange } from "../git/parse";
+import { GitError, UserError, classifyStderr, explain } from "../git/errors";
+import { assertWritable, findBusyMarkers, type BusyMarker } from "../git/locks";
+import { parseNameStatus, parseStatusV2, type BranchInfo, type FileChange, type StatusChange } from "../git/parse";
 import type { RepoQueue } from "../git/queue";
 import type { GitRunner, RunResult } from "../git/runner";
+import type { PullStrategy } from "../settings";
 
 /** A folder's repository state, grouped the way the UI shows it. */
 export interface RepoStatus {
@@ -80,10 +81,11 @@ export class NestedRepo {
   /** Runs a writing command: queued, lock-checked, then executed. */
   protected write(
     args: readonly string[],
-    options: { stdin?: string; signal?: AbortSignal; timeoutMs?: number | null; allow?: readonly BusyMarker[]; allowFailure?: boolean } = {},
+    options: { stdin?: string; signal?: AbortSignal; timeoutMs?: number | null; allow?: readonly BusyMarker[]; allowFailure?: boolean; env?: Record<string, string> } = {},
   ): Promise<RunResult> {
     return this.deps.queue.enqueue(this.key, async () => {
-      await assertWritable(this.deps.runner, this.dir, { waitMs: this.deps.lockWaitMs, allow: options.allow });
+      // Resolving a merge means staging and committing, so MERGE_HEAD only blocks pull and branch switches.
+      await assertWritable(this.deps.runner, this.dir, { waitMs: this.deps.lockWaitMs, allow: options.allow ?? ["MERGE_HEAD"] });
       return this.deps.runner.run({
         cwd: this.dir,
         args,
@@ -92,6 +94,7 @@ export class NestedRepo {
         signal: options.signal,
         timeoutMs: options.timeoutMs,
         allowFailure: options.allowFailure,
+        env: options.env,
       });
     });
   }
@@ -189,9 +192,129 @@ export class NestedRepo {
     const staged = await this.read(["diff", "--cached", "--quiet"], { allowFailure: true });
     // `diff --cached --quiet` exits 1 when something is staged; a repo with no commits yet also counts as staged-capable.
     const hasHead = (await this.read(["rev-parse", "--verify", "-q", "HEAD"], { allowFailure: true })).code === 0;
-    if (staged.code === 0 && hasHead) throw new GitError("NothingToCommit", "Nothing is staged to commit.");
-    await this.write(["commit", "-m", message], { signal });
+    // Concluding a merge is a valid commit even when the resolution equals HEAD.
+    const merging = (await findBusyMarkers(this.deps.runner, this.dir)).includes("MERGE_HEAD");
+    if (staged.code === 0 && hasHead && !merging) throw new GitError("NothingToCommit", "Nothing is staged to commit.");
+    await this.write(["commit", "-m", message], { signal, allow: ["MERGE_HEAD"] });
     const sha = (await this.read(["rev-parse", "HEAD"])).stdout.trim();
     return { sha };
   }
+
+  /** Fetches from the remote and prunes deleted branches. Changes no working-tree file. */
+  async fetch(signal?: AbortSignal): Promise<void> {
+    // Fetch touches refs only, so it needs the queue but not the index-lock check.
+    await this.deps.queue.enqueue(this.key, () =>
+      this.deps.runner.run({ cwd: this.dir, args: ["fetch", "--prune"], target: "nested", signal, timeoutMs: null }),
+    );
+  }
+
+  /**
+   * Pulls from the upstream branch. Conflicts are reported, never resolved
+   * (REQ-4.0.8): the repository is left mid-merge so the user can fix files
+   * or abort.
+   */
+  async pull(strategy: PullStrategy = "merge", signal?: AbortSignal): Promise<PullResult> {
+    const status = await this.status(signal);
+    if (!status.branch.upstream) throw new GitError("NoUpstream", "This branch has no upstream branch yet.");
+    const before = status.hasCommits ? (await this.read(["rev-parse", "HEAD"])).stdout.trim() : undefined;
+    const args = strategy === "ff-only" ? ["pull", "--ff-only"] : ["-c", "pull.rebase=false", "pull", "--no-rebase", "--no-edit"];
+    const r = await this.write(args, { signal, timeoutMs: null, allowFailure: true, allow: [], env: { GIT_MERGE_AUTOEDIT: "no" } });
+    if (r.code !== 0) {
+      const after = await this.status(signal);
+      if (after.conflicts.length > 0) {
+        return { outcome: "conflict", conflicts: after.conflicts.map((c) => c.path), commits: 0, files: [] };
+      }
+      const kind = classifyStderr(r.stderr + r.stdout);
+      throw new GitError(kind, explain(kind), r.stderr || r.stdout, args, r.code);
+    }
+    const head = (await this.read(["rev-parse", "HEAD"])).stdout.trim();
+    if (before === head) return { outcome: "up-to-date", conflicts: [], commits: 0, files: [] };
+    const range = before ? `${before}..${head}` : head;
+    const commits = Number((await this.read(["rev-list", "--count", range])).stdout.trim()) || 0;
+    const files = before ? parseNameStatus((await this.read(["diff", "--name-status", "-z", before, head])).stdout) : [];
+    return { outcome: "updated", conflicts: [], commits, files };
+  }
+
+  /**
+   * Pushes the current branch. Sets the upstream on first push, to the single
+   * remote or to `origin`.
+   * @returns the number of commits that were ahead before pushing.
+   */
+  async push(signal?: AbortSignal): Promise<{ pushed: number }> {
+    const status = await this.status(signal);
+    if (!status.branch.head) throw new UserError("You are not on a branch. Check out a branch before pushing.");
+    if (status.branch.upstream) {
+      await this.write(["push"], { signal, timeoutMs: null });
+      return { pushed: status.branch.ahead };
+    }
+    const remotes = (await this.read(["remote"])).stdout.split("\n").filter(Boolean);
+    if (remotes.length === 0) throw new UserError("This folder has no remote. Add a remote address first.");
+    const remote = remotes.includes("origin") ? "origin" : remotes[0]!;
+    await this.write(["push", "-u", remote, status.branch.head], { signal, timeoutMs: null });
+    return { pushed: status.branch.ahead };
+  }
+
+  /** Cancels an unfinished merge. */
+  async abortMerge(): Promise<void> {
+    await this.write(["merge", "--abort"], { allow: ["MERGE_HEAD"] });
+  }
+
+  /** True while a merge is in progress (conflicts to resolve or a merge to conclude). */
+  async isMerging(): Promise<boolean> {
+    return (await findBusyMarkers(this.deps.runner, this.dir)).includes("MERGE_HEAD");
+  }
+
+  /** Local branches with their upstreams, current branch flagged. */
+  async branches(): Promise<Branch[]> {
+    const { stdout } = await this.read(["for-each-ref", "--format=%(refname:short)%1f%(HEAD)%1f%(upstream:short)", "refs/heads"]);
+    return stdout
+      .split("\n")
+      .filter(Boolean)
+      .map((line) => {
+        const [name = "", head = "", upstream = ""] = line.split("\x1f");
+        return { name, current: head.trim() === "*", upstream: upstream || undefined };
+      });
+  }
+
+  /**
+   * Switches branch, or creates one. Never forces: if local changes would be
+   * overwritten Git refuses and the message says to commit or discard first (REQ-4.0.7).
+   */
+  async switchBranch(name: string, create = false): Promise<void> {
+    await this.write(create ? ["switch", "-c", name] : ["switch", name], { allow: [] });
+  }
+
+  /** Names of configured remotes. */
+  async remotes(): Promise<string[]> {
+    return (await this.read(["remote"])).stdout.split("\n").filter(Boolean);
+  }
+
+  /** The URL of a remote, or `undefined`. */
+  async remoteUrl(name: string): Promise<string | undefined> {
+    const r = await this.read(["remote", "get-url", name], { allowFailure: true });
+    return r.code === 0 ? r.stdout.trim() : undefined;
+  }
+
+  /** Adds a remote. The URL must not contain credentials. */
+  async addRemote(name: string, url: string): Promise<void> {
+    await this.write(["remote", "add", name, url]);
+  }
+}
+
+/** Outcome of a pull. */
+export interface PullResult {
+  outcome: "up-to-date" | "updated" | "conflict";
+  /** Conflicted file paths (outcome `conflict`). */
+  conflicts: string[];
+  /** Number of commits brought in. */
+  commits: number;
+  /** Files the pull changed. */
+  files: FileChange[];
+}
+
+/** A local branch. */
+export interface Branch {
+  name: string;
+  current: boolean;
+  upstream?: string;
 }

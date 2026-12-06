@@ -98,7 +98,7 @@ All three modes can show status, commit, pull, push and sync, with parent safety
     3. Check `user.name` and `user.email` before committing and return the explanation when missing.
     4. Test status after an edit, stage and unstage, discard restoring a file, empty-message refusal, and the missing identity message.
 
-- [ ] **TASK-11: Pull, push, branches and conflicts**
+- [x] **TASK-11: Pull, push, branches and conflicts**
   - **Associated Acceptance Criteria**: `4.2`, `4.4`, `4.5`, `11.2`
   - **Concrete Steps**:
     1. Implement fetch, pull (merge or `ff-only`, per design D10), push with upstream setup, branch list, switch and create, and abort merge.

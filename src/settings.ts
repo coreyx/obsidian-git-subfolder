@@ -61,6 +61,12 @@ export interface CustomHost {
 export type PullStrategy = "merge" | "ff-only";
 
 /** All persisted settings. */
+/** What the last link repair changed, with where each link ended up. */
+export interface LinkFixRecord {
+  at: number;
+  changes: { source: string; original: string; replacement: string; start: number }[];
+}
+
 export interface PluginSettings {
   schemaVersion: number;
   /** Path to the git executable; empty means find it. */
@@ -96,6 +102,8 @@ export interface PluginSettings {
   fixLinksAutomatically: boolean;
   /** Servers beyond the built-in hosts. */
   customHosts: CustomHost[];
+  /** The last link repair, kept so it can be undone. Link text and note paths only, never note contents. */
+  lastLinkFix?: LinkFixRecord;
   folders: ManagedFolder[];
 }
 
@@ -170,6 +178,18 @@ function normalizeCustomHost(raw: unknown): CustomHost | null {
  * malformed fields fall back to defaults, so a hand-edited or older file never
  * breaks loading.
  */
+/** Keeps a saved link repair only if every entry is well formed. */
+function normalizeLinkFix(raw: unknown): LinkFixRecord | undefined {
+  if (!isObject(raw) || typeof raw.at !== "number" || !Array.isArray(raw.changes)) return undefined;
+  const changes: LinkFixRecord["changes"] = [];
+  for (const c of raw.changes.slice(0, 5000)) {
+    if (isObject(c) && typeof c.source === "string" && typeof c.original === "string" && typeof c.replacement === "string" && typeof c.start === "number" && c.start >= 0) {
+      changes.push({ source: c.source, original: c.original, replacement: c.replacement, start: c.start });
+    }
+  }
+  return changes.length > 0 ? { at: raw.at, changes } : undefined;
+}
+
 export function normalizeSettings(raw: unknown): PluginSettings {
   const d = DEFAULT_SETTINGS;
   if (!isObject(raw)) return { ...d, folders: [] };
@@ -185,6 +205,7 @@ export function normalizeSettings(raw: unknown): PluginSettings {
       folders.push(n);
     }
   }
+  const lastLinkFix = normalizeLinkFix(raw.lastLinkFix);
   const customHosts: CustomHost[] = [];
   const seenHosts = new Set<string>();
   for (const h of Array.isArray(raw.customHosts) ? raw.customHosts : []) {
@@ -214,6 +235,7 @@ export function normalizeSettings(raw: unknown): PluginSettings {
     fixLinksInFolder: pick(raw.fixLinksInFolder, d.fixLinksInFolder, bool),
     fixLinksAutomatically: pick(raw.fixLinksAutomatically, d.fixLinksAutomatically, bool),
     customHosts,
+    ...(lastLinkFix ? { lastLinkFix } : {}),
     folders,
   };
 }

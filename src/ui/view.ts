@@ -12,6 +12,7 @@ import { UserError } from "../git/errors";
 import type { Actions } from "./actions";
 import { badge, banner, button, changeLabel, changeLetter, disabledLink, externalLink, modeLabel, relativeTime, renderDiff } from "./components";
 import { confirmDialog } from "./confirm";
+import { LinkFixModal } from "./linkFix";
 import type { LinkWatcher } from "./links";
 
 /** Identifier Obsidian uses for the view. */
@@ -325,6 +326,11 @@ export class GitSubfolderView extends ItemView {
   /** After a pull that moved files: links that stopped working or now point at another note. Read-only. */
   private renderLinkReport(el: HTMLElement, snap: FolderSnapshot): void {
     const report = this.links.report(snap.id);
+    if (!report && this.links.canUndo()) {
+      const row = el.createDiv({ cls: "gsf-remoteline" });
+      row.createSpan({ cls: "gsf-dim", text: "Links were fixed after the last pull." });
+      button(row, { text: "Undo last link fix", icon: "undo-2", onClick: () => this.links.undo() });
+    }
     if (!report) return;
     const card = el.createDiv({ cls: "gsf-card gsf-links" });
     const head = card.createDiv({ cls: "gsf-prs-head" });
@@ -341,6 +347,12 @@ export class GitSubfolderView extends ItemView {
       count("removed") && `${count("removed")} point at a file the pull removed`,
     ].filter(Boolean);
     if (parts.length) card.createEl("p", { text: `The last pull moved files, and ${parts.join(", ")}.` });
+    const rewrites = this.links.plan(snap.id);
+    if (rewrites.length > 0 && this.links.editingAllowed()) {
+      button(card, { text: `Fix ${rewrites.length} link${rewrites.length === 1 ? "" : "s"}…`, icon: "wrench", primary: true, onClick: () => new LinkFixModal(this.app, rewrites, (chosen) => this.links.fix(snap.id, chosen)).open() });
+    } else if (rewrites.length > 0) {
+      card.createEl("p", { cls: "gsf-dim", text: "Obsidian's “Automatically update internal links” is off, so the plugin will not edit your links." });
+    }
     const list = card.createEl("ul", { cls: "gsf-pr-list" });
     for (const p of report.problems.slice(0, 40)) {
       const li = list.createEl("li", { cls: "gsf-pr" });
@@ -349,6 +361,7 @@ export class GitSubfolderView extends ItemView {
       li.createDiv({ cls: "gsf-pr-meta gsf-dim", text: what });
     }
     if (report.problems.length > 40) card.createEl("p", { cls: "gsf-dim", text: `And ${report.problems.length - 40} more.` });
+    if (this.links.canUndo()) button(card, { text: "Undo last link fix", icon: "undo-2", onClick: () => this.links.undo() });
     if (report.canvases.length > 0) card.createEl("p", { cls: "gsf-dim", text: `Canvas files that mention a moved file (they are not edited): ${report.canvases.join(", ")}.` });
   }
 

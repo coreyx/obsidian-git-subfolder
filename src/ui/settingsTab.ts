@@ -49,6 +49,10 @@ export class GitSubfolderSettingTab extends PluginSettingTab {
       .addText((t) => t.setPlaceholder("Automatic").setValue(s.terminalPath).onChange(async (v) => { s.terminalPath = v.trim(); await save(); }));
     new Setting(el).setName("Check links after a pull moves files").setDesc("Read-only. When a pull moves or renames files, lists notes whose links stopped working or now point at a different note. Obsidian does not update links for files moved outside it.")
       .addToggle((t) => t.setValue(s.checkLinksAfterPull).onChange(async (v) => { s.checkLinksAfterPull = v; await save(); }));
+    new Setting(el).setName("Fix links in the folder too").setDesc("Links inside the managed folder are the remote's own files. Fixing them leaves uncommitted changes you can commit and push. Off by default: only notes outside the folder are fixed.")
+      .addToggle((t) => t.setValue(s.fixLinksInFolder).onChange(async (v) => { s.fixLinksInFolder = v; await save(); }));
+    new Setting(el).setName("Fix links automatically after a pull").setDesc("Only when Obsidian's “Automatically update internal links” is on. Off by default; otherwise you get a preview first.")
+      .addToggle((t) => t.setValue(s.fixLinksAutomatically).onChange(async (v) => { s.fixLinksAutomatically = v; await save(); }));
     new Setting(el).setName("Show a status-bar item").setDesc("Shows the active folder’s state. Click it to sync.")
       .addToggle((t) => t.setValue(s.statusBar).onChange(async (v) => { s.statusBar = v; await save(); }));
 

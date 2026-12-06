@@ -80,6 +80,14 @@ describe("settings with servers", () => {
     expect(normalizeSettings({ checkLinksAfterPull: "yes" }).checkLinksAfterPull).toBe(true);
   });
 
+  it("keep a saved link repair only when it is well formed", () => {
+    const good = { at: 5, changes: [{ source: "a.md", original: "[[x]]", replacement: "[[y]]", start: 3 }] };
+    expect(normalizeSettings({ lastLinkFix: good }).lastLinkFix).toEqual(good);
+    expect(normalizeSettings({ lastLinkFix: { at: 5, changes: [{ source: 1 }] } }).lastLinkFix).toBeUndefined();
+    expect(normalizeSettings({ lastLinkFix: "nope" }).lastLinkFix).toBeUndefined();
+    expect(normalizeSettings(undefined).lastLinkFix).toBeUndefined();
+  });
+
   it("keep the terminal program empty by default, and ignore a value that is not text", () => {
     expect(normalizeSettings(undefined).terminalPath).toBe("");
     expect(normalizeSettings({ terminalPath: "wezterm" }).terminalPath).toBe("wezterm");

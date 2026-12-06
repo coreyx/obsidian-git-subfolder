@@ -48,6 +48,9 @@
 .gsf-pr-link { overflow-wrap: anywhere; }
 .gsf-pr-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--size-2-2); min-width: 0; overflow-wrap: anywhere; }
 .gsf-prs-when { margin: 0; font-size: var(--font-smaller); }
+.gsf-linkfix-list { max-height: 50vh; overflow-y: auto; }
+.gsf-linkfix-row { display: flex; gap: var(--size-4-2); align-items: flex-start; padding: var(--size-2-1) 0; overflow-wrap: anywhere; }
+.gsf-linkfix-row code { white-space: pre-wrap; }
 .gsf-link-off { color: var(--text-normal); cursor: help; text-decoration: underline dotted var(--text-faint); }
 .gsf-warn-text { color: var(--text-warning, var(--color-orange)); }
 

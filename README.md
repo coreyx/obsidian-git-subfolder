@@ -35,6 +35,12 @@ The view shows where each folder lives: the remote, the branch (a link to that b
 - **Forgejo (including Codeberg and your own server):** calls the server's API. Public repositories need no token. For a private one, create an access token on the server that can read the repository, save it in Obsidian's secret storage (*Settings > Keychain*), then choose that secret next to the server in this plugin's settings. The plugin keeps only the secret's name, never the token, and only sends it to that server over `https`.
 - GitLab and Bitbucket remotes get links but no pull request list.
 
+## Links after a pull
+
+Obsidian rewrites links when you move or rename a note inside the app, but not when a file is moved by Git, a script or another tool. After a pull that moves or renames files, the plugin compares your vault's links before and after, using the renames Git reports, and shows **Links need attention**: links that stopped working, links that now quietly point at a different note with the same name, and links to files the pull removed. Each entry opens its note at the link. Canvas files that mention a moved file are listed, not edited. This check is read-only and works for wikilinks and Markdown links in any link format.
+
+**Fix links…** shows every change as old text and new text, with a checkbox for each, before anything is written. A repaired link keeps its style (wikilink or Markdown, alias, heading, embed) and follows your vault's link format. It only appears when Obsidian's *Automatically update internal links* is on; switch that off and the plugin never edits your links. By default only notes outside the managed folder are fixed; *Fix links in the folder too* adds the folder's own notes, which leaves uncommitted changes. *Fix links automatically after a pull* is off by default. **Undo last link fix** restores the last repair. Renames Git does not report, such as a moved note that was also heavily edited, are reported but not repaired.
+
 ## Setting up and finishing a folder
 
 Submodules your vault already has are found when the plugin loads, and one click adds them. For an existing subtree, choose **Already set up in my vault** in the wizard and enter its remote and branch.

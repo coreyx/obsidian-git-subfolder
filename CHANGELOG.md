@@ -4,6 +4,10 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added
+- After a pull that moves or renames files, a read-only "Links need attention" check lists links that stopped working, links that now point at a different note, and links to removed files, for wikilinks and Markdown links. Canvas files that mention moved files are listed.
+- "Fix links…" previews and repairs those links in the vault's own notes (the managed folder's notes too if you choose), keeping each link's style and your link format, with "Undo last link fix". Optional automatic repair is off by default, and nothing is edited when Obsidian's "Automatically update internal links" is off.
+
 ## [0.1.0-beta.5]
 
 ### Added

@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 ---
 
 # Show the folder in the system file explorer, and open changed notes

@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 ---
 
 # Hide "modified" files that have no real changes

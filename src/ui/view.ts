@@ -128,21 +128,22 @@ export class GitSubfolderView extends ItemView {
     if (snap) {
       menu.addItem((i) => i.setTitle("Finish, or stop managing, this folder…").setIcon("flag").onClick(() => this.actions.open.openFinish(snap.id)));
       const svc = this.core.store.services(snap.folder, snap.state);
-      if (svc.repo) menu.addItem((i) => i.setTitle("Switch branch…").setIcon("git-branch").onClick(() => void this.pickBranch(snap)));
+      if (svc.repo) menu.addItem((i) => i.setTitle("Switch branch…").setIcon("git-branch").onClick(() => void this.pickBranch(snap, { x: ev.clientX, y: ev.clientY })));
       menu.addItem((i) => i.setTitle("Why is it in this state?").setIcon("help-circle").onClick(() => new Notice(snap.state.reasons.join(". ") || "No details.", 8000)));
     }
     menu.addItem((i) => i.setTitle("Copy diagnostics").setIcon("clipboard").onClick(async () => { await navigator.clipboard.writeText(this.core.diagnostics()); new Notice("Diagnostics copied."); }));
     menu.showAtMouseEvent(ev);
   }
 
-  private async pickBranch(snap: FolderSnapshot): Promise<void> {
+  /** Shows the branch list where the "…" menu was opened, so it appears next to what was clicked. */
+  private async pickBranch(snap: FolderSnapshot, at: { x: number; y: number }): Promise<void> {
     const svc = this.core.store.services(snap.folder, snap.state);
     if (!svc.repo) return;
     await this.actions.attempt(async () => {
       const branches = await svc.repo!.branches();
       const menu = new Menu();
       for (const b of branches) menu.addItem((i) => i.setTitle(b.name).setChecked(b.current).onClick(() => void this.actions.attempt(async () => { await svc.repo!.switchBranch(b.name); await this.core.store.refresh(snap.id); })));
-      menu.showAtPosition({ x: window.innerWidth / 2, y: 120 });
+      menu.showAtPosition(at);
     });
   }
 
@@ -182,9 +183,9 @@ export class GitSubfolderView extends ItemView {
     if (st) {
       const line = el.createDiv({ cls: "gsf-branchline" });
       setIcon(line.createSpan(), "git-branch");
-      line.createSpan({ text: st.branch.head ? ` ${st.branch.head}` : " (not on a branch)" });
-      if (st.branch.upstream) line.createSpan({ cls: "gsf-dim", text: `  tracking ${st.branch.upstream}` });
-      line.createSpan({ cls: "gsf-dim", text: `  ahead ${snap.ahead}, behind ${snap.behind}` });
+      line.createSpan({ text: st.branch.head ?? "(not on a branch)" });
+      if (st.branch.upstream) line.createSpan({ cls: "gsf-dim", text: `tracking ${st.branch.upstream}` });
+      line.createSpan({ cls: "gsf-dim", text: `ahead ${snap.ahead}, behind ${snap.behind}` });
     }
     this.renderModeCard(el, snap);
     this.renderIncoming(el, snap);

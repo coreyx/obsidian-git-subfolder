@@ -28,7 +28,7 @@
 
 .gsf-visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
-.gsf-branchline { color: var(--text-normal); display: flex; align-items: center; flex-wrap: wrap; }
+.gsf-branchline { color: var(--text-normal); display: flex; align-items: center; flex-wrap: wrap; gap: var(--size-2-1) var(--size-4-2); }
 .gsf-dim { color: var(--text-muted); }
 .gsf-warn-text { color: var(--text-warning, var(--color-orange)); }
 
@@ -39,14 +39,14 @@
 .gsf-changes-head { display: flex; align-items: center; gap: var(--size-2-3); flex-wrap: wrap; }
 .gsf-changes-head h4 { flex: 1 1 auto; }
 
-.gsf-change { display: flex; flex-wrap: wrap; align-items: center; gap: var(--size-2-3); padding: var(--size-2-1) 0; }
+.gsf-change { min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--size-2-3); padding: var(--size-2-1) 0; }
 .gsf-change-letter { font-family: var(--font-monospace); width: 1.2em; text-align: center; color: var(--text-muted); }
-.gsf-file-btn { background: transparent; border: none; box-shadow: none; padding: 0 var(--size-2-2); text-align: left; cursor: pointer; color: var(--text-normal); word-break: break-all; }
+.gsf-file-btn { background: transparent; border: none; box-shadow: none; padding: 0 var(--size-2-2); text-align: left; cursor: pointer; color: var(--text-normal); word-break: break-all; min-width: 0; max-width: 100%; }
 .gsf-file-btn:hover { text-decoration: underline; }
 
-.gsf-diff-holder { flex-basis: 100%; }
-.gsf-diff { margin: var(--size-2-2) 0; max-height: 20em; overflow: auto; font-size: var(--font-smaller); background: var(--background-primary-alt); border-radius: var(--radius-s); padding: var(--size-2-2); white-space: pre; }
-.gsf-diff-line { white-space: pre; }
+.gsf-diff-holder { flex-basis: 100%; min-width: 0; max-width: 100%; }
+.gsf-diff { margin: var(--size-2-2) 0; max-height: 20em; overflow: auto; font-size: var(--font-smaller); background: var(--background-primary-alt); border-radius: var(--radius-s); padding: var(--size-2-2); white-space: pre-wrap; overflow-wrap: anywhere; max-width: 100%; box-sizing: border-box; }
+.gsf-diff-line { white-space: pre-wrap; overflow-wrap: anywhere; }
 .gsf-diff-add { background: var(--background-modifier-success, rgba(0, 160, 0, 0.15)); }
 .gsf-diff-del { background: var(--background-modifier-error, rgba(200, 0, 0, 0.15)); }
 .gsf-diff-hunk, .gsf-diff-meta { color: var(--text-muted); }

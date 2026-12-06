@@ -1,5 +1,6 @@
 import { isAbsolute, relative, resolve, sep } from "node:path";
 import type { StatusChange } from "../git/parse";
+import { toVaultPath } from "./renames";
 
 /**
  * Where "show in explorer" and "open note" point. Kept free of Obsidian so the
@@ -45,18 +46,7 @@ export function noteVaultPath(ctx: NoteContext, change: Pick<StatusChange, "path
   if (change.worktree === "D" || (change.index === "D" && change.worktree === ".")) return undefined;
   if (!/\.md$/i.test(change.path)) return undefined;
 
-  let vaultPath: string;
-  if (ctx.fromRepoRoot) {
-    const offset = (ctx.repoOffset ?? "").replace(/^\/+|\/+$/g, "");
-    if (offset === "") vaultPath = change.path;
-    else if (change.path.startsWith(`${offset}/`)) vaultPath = change.path.slice(offset.length + 1);
-    else return undefined;
-  } else {
-    vaultPath = `${ctx.folderPath.replace(/\/+$/, "")}/${change.path}`;
-  }
-  if (vaultPath.split("/").some((seg) => seg === ".." || seg === "")) return undefined;
-  const folder = ctx.folderPath.replace(/\/+$/, "");
-  return vaultPath.startsWith(`${folder}/`) ? vaultPath : undefined;
+  return toVaultPath(ctx, change.path);
 }
 
 /**

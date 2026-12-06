@@ -5,7 +5,7 @@
  * isolated configuration so the developer's own Git setup cannot change results.
  */
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { GitRunner } from "../src/git/runner";
@@ -51,7 +51,8 @@ export function write(path: string, content: string): void {
 /** A throwaway directory tree with helpers to build repositories inside it. */
 export class Sandbox {
   /** Absolute path of the sandbox root. */
-  readonly root: string = mkdtempSync(join(tmpdir(), "gsf-"));
+  // Resolved so Windows 8.3 short names (RUNNER~1) match the long paths Git reports.
+  readonly root: string = realpathSync.native(mkdtempSync(join(tmpdir(), "gsf-")));
 
   /** Removes everything. Call from `afterEach`. */
   cleanup(): void {

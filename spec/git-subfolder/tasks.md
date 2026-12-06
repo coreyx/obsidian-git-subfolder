@@ -36,7 +36,7 @@ A TypeScript plugin skeleton builds, and every Git call goes through one guarded
     1. Implement pure parsers in `git/parse.ts` for `status --porcelain=v2 --branch -z`, `rev-list --left-right --count`, `submodule status`, `.gitmodules` config lines, `log` with a custom format, and `diff --name-status -z`.
     2. Table-test them with captured real outputs, including renames, conflicts, detached HEAD and paths with special characters.
 
-- [ ] **TASK-4: Parent guard and lock checks**
+- [x] **TASK-4: Parent guard and lock checks**
   - **Associated Acceptance Criteria**: `9.2`, `9.3`, `9.4`, `9.5`
   - **Concrete Steps**:
     1. Implement `git/guard.ts` with the typed parent operations and the deny list from design D2.

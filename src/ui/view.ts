@@ -149,6 +149,10 @@ export class GitSubfolderView extends ItemView {
   private renderEnvBanners(el: HTMLElement): void {
     const area = el.createDiv({ cls: "gsf-banners" });
     for (const issue of this.core.env.issues) banner(area, issue.code === "git-missing" ? "error" : "warning", issue.message);
+    if (this.core.discovered.length > 0) {
+      const list = this.core.discovered.join(", ");
+      banner(area, "info", `Found ${this.core.discovered.length} submodule(s) in your vault that Git Subfolder is not managing yet: ${list}.`, [{ text: "Add them", icon: "plus", primary: true, onClick: () => this.actions.attempt(async () => { await this.core.adoptDiscovered(); }) }]);
+    }
     for (const n of this.core.notices()) banner(area, n.severity === "warning" ? "warning" : "info", n.message);
   }
 

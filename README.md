@@ -24,6 +24,8 @@ Commands (command palette): open the view, set up a folder, sync the active fold
 
 ## Setting up and finishing a folder
 
+Submodules your vault already has are found when the plugin loads, and one click adds them. For an existing subtree, choose **Already set up in my vault** in the wizard and enter its remote and branch.
+
 The setup wizard asks one question at a time (folder, goal, source, details) and then shows every command and file effect before anything runs. The source can be a new repository, a repository already in the folder, or a remote address to clone.
 
 Finishing works from any mode:

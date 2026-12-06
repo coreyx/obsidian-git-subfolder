@@ -99,6 +99,11 @@ export class FolderStore {
     for (const l of [...this.listeners]) l();
   }
 
+  /** Tells subscribers something outside the snapshots changed. */
+  notify(): void {
+    this.emit();
+  }
+
   /** The latest snapshot for a folder. */
   snapshot(id: string): FolderSnapshot | undefined {
     return this.snapshots.get(id);

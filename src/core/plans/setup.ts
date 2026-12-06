@@ -9,7 +9,7 @@ import { NestedRepo } from "../repo";
 import { archiveStep, emptyOrMissing, gitAvailable, noBusyParent, remoteReachable, subtreeAvailable } from "./common";
 
 /** Where the folder's repository comes from. */
-export type SetupSource = "new" | "existing" | "url";
+export type SetupSource = "new" | "existing" | "url" | "adopt";
 
 /** What the user chose in the setup wizard. */
 export interface SetupSpec {
@@ -42,6 +42,8 @@ export interface SetupSpec {
 /** Facts read from the disk and Git before planning, so the planner itself stays pure. */
 export interface SetupFacts {
   folderExists: boolean;
+  /** The vault repository records the folder as a submodule pointer. */
+  gitlink?: boolean;
   folderEmpty: boolean;
   hasNestedRepo: boolean;
   /** Vault repository tracks files under the folder. */
@@ -69,6 +71,8 @@ export async function gatherSetupFacts(ctx: PlanContext, spec: SetupSpec): Promi
   if (ctx.guard) {
     const tracked = await ctx.guard.readQuery(["ls-files", "-z", "--", rel], { allowFailure: true });
     facts.trackedInParent = tracked.stdout.length > 0;
+    const staged = await ctx.guard.readQuery(["ls-files", "--stage", "-z", "--", rel], { allowFailure: true });
+    facts.gitlink = staged.stdout.startsWith("160000");
     const ign = await ctx.guard.readQuery(["check-ignore", "-v", "--", rel], { allowFailure: true });
     if (ign.code === 0 && ign.stdout.trim()) facts.ignoredBy = ign.stdout.trim().split("\t")[0];
   }
@@ -154,6 +158,8 @@ export function planSetup(spec: SetupSpec, facts: SetupFacts, ctx: PlanContext):
   if (spec.source === "new" && facts.hasNestedRepo) {
     preflight.push({ id: "no-repo-yet", title: "The folder has no repository yet", blocking: true, run: async () => ({ ok: false, message: "This folder already has a Git repository. Choose “Existing repository”." }) });
   }
+
+  if (spec.source === "adopt") return planAdopt(spec, facts, branch, url);
 
   const registerStep = (extra: { subtree?: SubtreeRecord } = {}, exclude?: { file: ExcludeFile; line: string }): PlanStep => ({
     id: "register", title: "Add the folder to Git Subfolder", target: "registry", commands: [], effects: ["Lists the folder in the plugin so it appears in the view."], destructive: false,
@@ -327,4 +333,36 @@ export function planSetup(spec: SetupSpec, facts: SetupFacts, ctx: PlanContext):
   });
   steps.push({ ...registerStep(), async run(c) { await c.registry.add(spec.path, "subtree", { subtree: record }); } });
   return { title: "Set up as a subtree", preflight, steps, requiresTypedConfirm: false };
+}
+
+/**
+ * Adopt a folder the vault repository already tracks: record it in the plugin
+ * and run no Git command that changes anything. A submodule is already
+ * registered with Git, so only the plugin's list changes; a subtree is
+ * ordinary tracked files, so the plugin also needs the remote and branch
+ * that Git does not remember.
+ */
+function planAdopt(spec: SetupSpec, facts: SetupFacts, branch: string, url: string | undefined): Plan {
+  const preflight: PreflightCheck[] = [gitAvailable()];
+  if (spec.mode === "independent") {
+    preflight.push({ id: "adopt-mode", title: "Adopting applies to submodules and subtrees", blocking: true, run: async () => ({ ok: false, message: "Choose submodule or subtree to adopt an existing folder." }) });
+  } else if (spec.mode === "submodule") {
+    preflight.push({ id: "is-submodule", title: "The folder is already a submodule", blocking: true, run: async () => (facts.gitlink ? { ok: true } : { ok: false, message: "The vault repository does not record this folder as a submodule." }) });
+  } else {
+    preflight.push(subtreeAvailable());
+    preflight.push({ id: "tracked", title: "The vault repository tracks the folder's files", blocking: true, run: async () => (facts.trackedInParent && !facts.gitlink ? { ok: true } : { ok: false, message: "A subtree's files are ordinary files in the vault repository, and none were found here." }) });
+    if (!url) preflight.push({ id: "url", title: "A remote address is given", blocking: true, run: async () => ({ ok: false, message: "Enter the remote this subtree pulls from and pushes to." }) });
+    else preflight.push(remoteReachable(url));
+  }
+  const record: SubtreeRecord | undefined = spec.mode === "subtree" ? { remote: url ?? "", branch, squash: spec.squash !== false } : undefined;
+  return {
+    title: `Start managing this ${spec.mode}`,
+    preflight,
+    requiresTypedConfirm: false,
+    steps: [{
+      id: "register", title: "Add the folder to Git Subfolder", target: "registry", commands: [],
+      effects: ["Lists the folder in the plugin. Nothing in the vault repository or the folder changes."], destructive: false,
+      async run(c) { await c.registry.add(spec.path, spec.mode, record ? { subtree: record } : {}); },
+    }],
+  };
 }

@@ -191,19 +191,20 @@ export class SetupWizard extends WizardModal {
         this.ctx = this.core.planContext();
         this.facts = await gatherSetupFacts(this.ctx, { ...(this.spec as SetupSpec), source: this.spec.source ?? "new" });
         const f = this.facts;
-        if (!this.spec.source) this.spec.source = f.hasNestedRepo ? "existing" : f.folderExists && !f.folderEmpty ? "new" : "url";
+        if (!this.spec.source) this.spec.source = f.gitlink || (f.trackedInParent && this.spec.mode === "subtree") ? "adopt" : f.hasNestedRepo ? "existing" : f.folderExists && !f.folderEmpty ? "new" : "url";
         el.createEl("p", { text: "Where does the folder’s repository come from?" });
         this.radios<SetupSource>(el, "source", [
           { value: "new", title: "Start a new repository here", note: "Uses the files already in the folder." },
           { value: "existing", title: "The folder already is a repository", note: "Keeps its history and remote.", disabledWhy: f.hasNestedRepo ? undefined : "There is no repository in this folder." },
           { value: "url", title: "Clone from a remote address", note: "Downloads an existing repository, for example one an agent already pushes to." },
+          { value: "adopt", title: "Already set up in my vault", note: "Only start managing it here. Nothing in the vault repository changes.", disabledWhy: f.gitlink || (f.trackedInParent && this.spec.mode === "subtree") ? undefined : this.spec.mode === "independent" ? "Choose submodule or subtree on the previous step to adopt a folder." : "The vault repository does not track this folder." },
         ], this.spec.source, (v) => { this.spec.source = v; });
       },
     };
   }
 
   private detailsPage(): Page {
-    const needsUrl = (): boolean => this.spec.mode !== "independent" || this.spec.source === "url";
+    const needsUrl = (): boolean => this.spec.source === "adopt" ? this.spec.mode === "subtree" : this.spec.mode !== "independent" || this.spec.source === "url";
     return {
       title: "Details",
       ready: () => !needsUrl() || (this.spec.url ?? "").trim() !== "" || (this.spec.source === "existing" && !!this.facts?.originUrl),

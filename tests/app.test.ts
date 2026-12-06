@@ -47,6 +47,24 @@ describe("Core", () => {
   });
 });
 
+describe("existing submodules", () => {
+  it("are discovered at startup and can all be added in one step", async () => {
+    sb = new Sandbox();
+    const { root, vault } = sb.parent();
+    const remote = sb.remote();
+    sb.seeded(remote, "agent", { "a.md": "base" });
+    git(root, "submodule", "add", "-q", remote, "Agent");
+    git(root, "commit", "-q", "-m", "existing submodule");
+    const settings = normalizeSettings({ ...DEFAULT_SETTINGS });
+    const c = new Core({ vaultAbs: vault, configDir: ".obsidian", settings, save: async () => undefined, ogit: { isPluginEnabled: () => false, readConfigFile: async () => null }, pluginVersion: "0", onIncoming: () => undefined });
+    await c.init();
+    expect(c.discovered).toEqual(["Agent"]);
+    expect(await c.adoptDiscovered()).toBe(1);
+    expect(c.discovered).toEqual([]);
+    expect(c.store.all().map((s) => [s.folder.path, s.state.kind])).toEqual([["Agent", "submodule"]]);
+  });
+});
+
 describe("diagnostics (11.4)", () => {
   it("lists versions, modes and vault-relative paths, with no absolute path and no credentials", async () => {
     const { c, vault, settings } = await core();

@@ -240,3 +240,47 @@ describe("plans are honest (7.7)", () => {
 function rmGit(dir: string): void {
   rmSync(join(dir, ".git"), { recursive: true, force: true });
 }
+
+describe("adopting a folder that is already set up", () => {
+  it("submodule: lists it without any change to the vault repository", async () => {
+    const w = await world();
+    git(w.root, "submodule", "add", "-q", w.remote, "Agent");
+    git(w.root, "commit", "-q", "-m", "existing submodule");
+    const head = git(w.root, "rev-parse", "HEAD");
+    const before = git(w.root, "status", "--porcelain");
+    const r = await w.run({ mode: "submodule", source: "adopt", path: "Agent" });
+    expect(r.status).toBe("done");
+    expect(git(w.root, "rev-parse", "HEAD")).toBe(head);
+    expect(git(w.root, "status", "--porcelain")).toBe(before);
+    expect(w.settings.folders).toMatchObject([{ path: "Agent", mode: "submodule" }]);
+    expect(w.ctx.runner.log.forTarget("parent").every((e) => !["commit", "add", "rm", "submodule"].includes(e.args.find((a) => !a.startsWith("-") && a !== "core.quotepath=false") ?? ""))).toBe(true);
+  });
+
+  it("submodule: refuses a folder that is not one", async () => {
+    const w = await world();
+    write(join(w.vault, "Plain", "p.md"), "p\n");
+    const r = await w.run({ mode: "submodule", source: "adopt", path: "Plain" });
+    expect(r.status).toBe("blocked");
+    expect(w.settings.folders).toHaveLength(0);
+  });
+
+  it.skipIf(!hasSubtree)("subtree: records the remote and branch and changes nothing in Git", async () => {
+    const w = await world();
+    git(w.root, "subtree", "add", "--prefix=Agent", w.remote, "main", "--squash", "-m", "existing subtree");
+    const head = git(w.root, "rev-parse", "HEAD");
+    const r = await w.run({ mode: "subtree", source: "adopt", path: "Agent", url: w.remote, branch: "main" });
+    expect(r.status).toBe("done");
+    expect(git(w.root, "rev-parse", "HEAD")).toBe(head);
+    expect(w.settings.folders[0]?.subtree).toEqual({ remote: w.remote, branch: "main", squash: true });
+  });
+
+  it("subtree: needs a remote, and ordinary untracked folders are refused", async () => {
+    const w = await world();
+    write(join(w.vault, "Notes", "n.md"), "n\n");
+    git(w.root, "add", "Notes/n.md");
+    git(w.root, "commit", "-q", "-m", "tracked files");
+    expect((await w.run({ mode: "subtree", source: "adopt", path: "Notes" })).status).toBe("blocked");
+    write(join(w.vault, "Loose", "l.md"), "l\n");
+    expect((await w.run({ mode: "subtree", source: "adopt", path: "Loose", url: w.remote })).status).toBe("blocked");
+  });
+});

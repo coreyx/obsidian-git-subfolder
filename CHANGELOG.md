@@ -4,6 +4,12 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+## [0.1.0-beta.2]
+
+### Added
+- Submodules that already exist in the vault are found at startup and can be added with one click, without changing anything in Git.
+- A new "Already set up in my vault" source in the setup wizard adopts an existing submodule or subtree. For a subtree it records the remote and branch, which Git does not remember. Nothing in the vault repository changes.
+
 ## [0.1.0-beta.1]
 
 First public beta.

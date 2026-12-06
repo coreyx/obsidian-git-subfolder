@@ -5,7 +5,7 @@ import { detectEnvironment, type EnvState } from "./core/detect";
 import { buildDiagnostics } from "./core/diagnostics";
 import { ogitNotices, probeObsidianGit, type OgitHost, type OgitNotice, type OgitProbe } from "./core/ogit";
 import { executePlan, type ExecuteHooks, type Plan, type PlanContext, type PlanReport } from "./core/plan";
-import { FolderRegistry } from "./core/registry";
+import { FolderRegistry, discoverSubmodules } from "./core/registry";
 import { FolderStore, type FolderSnapshot, type StoreDeps } from "./core/store";
 import { ParentGuard } from "./git/guard";
 import { CommandLog } from "./git/log";
@@ -40,6 +40,8 @@ export class Core {
   readonly store: FolderStore;
   env!: EnvState;
   ogit: OgitProbe = { enabled: false };
+  /** Submodules registered in the vault repository but not yet listed in the plugin. */
+  discovered: string[] = [];
   private running = false;
 
   /** @param host Vault location, settings and callbacks. */
@@ -56,6 +58,25 @@ export class Core {
   async init(): Promise<void> {
     await this.redetect();
     await this.store.refresh();
+    await this.rediscover();
+  }
+
+  /** Looks for submodules the user already has, so they can be added with one click (REQ-2.0.3). */
+  async rediscover(): Promise<void> {
+    const model = this.env.parent.model;
+    this.discovered = model
+      ? await discoverSubmodules(new ParentGuard({ runner: this.runner, queue: this.queue, repoRoot: model.repoRoot }), model, this.registry.list()).catch(() => [])
+      : [];
+    this.store.notify();
+  }
+
+  /** Lists every discovered submodule in the plugin. Runs no Git command that changes anything. */
+  async adoptDiscovered(): Promise<number> {
+    const paths = [...this.discovered];
+    for (const p of paths) await this.registry.add(p, "submodule");
+    await this.store.refresh();
+    await this.rediscover();
+    return paths.length;
   }
 
   /** Re-reads the environment (after settings change, or after a plan created a repository). */
@@ -103,6 +124,7 @@ export class Core {
       this.running = false;
       await this.redetect();
       await this.store.refresh();
+      await this.rediscover();
     }
   }
 

@@ -22,6 +22,17 @@ Optional, in settings: check remotes every few minutes (read-only; no file chang
 
 Commands (command palette): open the view, set up a folder, sync the active folder, sync all, check all for new changes, pull, push, commit, refresh, copy diagnostics.
 
+## Links and pull requests
+
+The view shows where each folder lives: the remote, the branch (a link to that branch on the remote), and the latest commit, once for your folder and once for the remote, each linked to its page. A commit you have not pushed yet says "not pushed" and has no link. GitHub, GitLab, Bitbucket and Codeberg are built in. Links are only ever made for `https` pages of servers the plugin knows, and a password in a remote address is never shown.
+
+**Your own server.** Add it under *Remote links and pull requests > Self-hosted servers* in settings (name, and GitHub, GitLab, Bitbucket or Forgejo as its kind), or press the **Add** button next to an unlisted remote in the view. If it uses a port or a sub-folder, fill in its web address too.
+
+**Pull requests** are off by default because they make network calls. Turn on *Show open pull requests* to list them for the selected folder, refreshed after a sync, after a check for new changes, and with the Refresh button.
+- **GitHub:** uses the GitHub CLI (`gh`) and its login. Run `gh auth login` once. Set the path to `gh` in settings if it is not found.
+- **Forgejo (including Codeberg and your own server):** calls the server's API. Public repositories need no token. For a private one, create an access token on the server that can read the repository, save it in Obsidian's secret storage (*Settings > Keychain*), then choose that secret next to the server in this plugin's settings. The plugin keeps only the secret's name, never the token, and only sends it to that server over `https`.
+- GitLab and Bitbucket remotes get links but no pull request list.
+
 ## Setting up and finishing a folder
 
 Submodules your vault already has are found when the plugin loads, and one click adds them. For an existing subtree, choose **Already set up in my vault** in the wizard and enter its remote and branch.

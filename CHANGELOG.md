@@ -4,6 +4,15 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added
+- The remote, the branch and the latest commit (yours and the remote's) are links to their pages on GitHub, GitLab, Bitbucket, Codeberg or a self-hosted server you list in settings. An unpushed commit says so instead of linking.
+- Optional list of open pull requests (off by default): GitHub through the GitHub CLI, Forgejo through its API with a token kept in Obsidian's secret storage.
+- A button to add an unlisted server from the view.
+
+### Changed
+- Requires Obsidian 1.11.4 or later, for secret storage.
+- The subtree card shows the remote address with any credentials removed.
+
 ## [0.1.0-beta.3]
 
 ### Fixed

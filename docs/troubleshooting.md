@@ -20,6 +20,14 @@ On Windows, files with different line endings can show as modified with "no text
 
 A few minimal Git installs lack `git subtree`. The other modes still work. Install the full Git package to get it.
 
+## A folder only has part of the repository
+
+That is a partial folder (the "Only: …" note on its branch line). Use **Change included folders…** in the "…" menu to add what you are missing. To make it a whole clone, run `git sparse-checkout disable` in the folder (**Open in terminal** is in the same menu).
+
+## "Behind 5 (1 in the included folders)"
+
+Sync pulls the whole branch, as Git does, so the first number counts every waiting commit. The number in brackets counts those that touch what you included, which is what the Incoming list shows.
+
 ## A lock file is in the way
 
 The plugin never deletes a lock file. If `index.lock` exists, it waits briefly and then tells you. Check that no other Git program, such as your backup tool, is running, then remove the lock yourself if it is stale.

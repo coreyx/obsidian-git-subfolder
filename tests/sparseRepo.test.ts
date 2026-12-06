@@ -99,7 +99,7 @@ describe("a partial checkout (partial-repository-folders TASK-3)", () => {
   it("refuses to hide a folder that has uncommitted changes, and changes nothing", async () => {
     const w = world();
     write(join(w.dir, "docs/a.md"), "edited"+String.fromCharCode(10));
-    await expect(w.repo.setSparsePaths(["README.md"], false)).rejects.toThrow(/not committed/);
+    await expect(w.repo.setSparsePaths(["README.md"], false)).rejects.toThrow(/^docs has changes that are not committed/);
     expect(await w.repo.sparsePaths()).toEqual(["docs", "README.md"]);
     expect(existsSync(join(w.dir, "docs/a.md"))).toBe(true);
   });

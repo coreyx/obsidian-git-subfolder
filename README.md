@@ -47,6 +47,10 @@ Obsidian rewrites links when you move or rename a note inside the app, but not w
 
 If you share a managed folder (with a teammate, an AI agent or another machine), a link from a note inside it to a file outside it will break for them, because they do not have that file. Turn on **Warn about links that leave a managed folder** (off by default) and the plugin shows a short notice when you edit such a note, once until the set of outside links changes, and lists them under **Links that leave this folder** in the view, each opening its note at the link. This covers wikilinks, Markdown links, embeds and attachments, in any link format. Links to files inside the folder, web addresses and links that do not resolve are not reported. **Don't warn for this folder** silences one folder. The check only reads; it never edits a note.
 
+## Include only part of a repository
+
+When you only want some of a repository in your vault, such as the `docs/` folder and `README.md` of a code repository, choose **Include only part of the repository** in the setup wizard (Independent folders cloned from a remote address). Name the folders and files you want, one per line; only those are written to the folder, and the rest of the repository stays out of your vault. The SpecDevShip folders (`spec`, `analysis`, `investigations`, `pre-production`) can come along automatically, including ones the repository only gets later. Files keep their place in the repository, so `docs/a.md` is at `<folder>/docs/a.md`. The Incoming list, latest commits and link checks look only at what you included, **Sync** still pulls the whole branch, and **Change included folders…** in the "…" menu adds or removes entries later. See [Getting started](docs/getting-started.md#including-only-part-of-a-repository).
+
 ## Settings at a glance
 
 Under *Settings > Git Subfolder*. The [settings reference](docs/settings.md) has defaults and details.
@@ -88,6 +92,7 @@ Nothing is required of obsidian-git, and this plugin never changes it. If it is 
 - Subtree operations need `git subtree`, which a few minimal Git installs lack. Other modes still work.
 - Credentials come from your Git credential helper or SSH agent. The plugin never prompts and never stores them; a subtree remote address containing a password is rejected, and passwords are hidden from logs and diagnostics.
 - Link repair and the outbound warning cover wikilinks and Markdown links in any link format. The repair was tested with Markdown links in the relative format and wikilinks in the shortest format; other combinations follow your vault's settings but have had less testing. Frontmatter links and Canvas files are listed but never repaired, and a rename Git does not detect (a moved note that was also heavily edited) is reported, not repaired.
+- A partial folder is Independent only: a subtree always takes the whole remote, and a submodule's pointer covers the whole repository. Getting a repository's subfolder at the top of a vault folder (so `docs/a.md` becomes `<folder>/a.md`) is not supported; that needs `git subtree split`.
 - `git subtree push` can be slow on a large history. It shows progress and can be cancelled.
 
 ## Install with BRAT

@@ -475,8 +475,11 @@ export class NestedRepo {
     const added = next.filter((p) => !current.includes(p));
     if (removed.length > 0) {
       const dirty = await this.read(["status", "--porcelain", "-z", "--", ...pathspecs(removed)]);
-      if (dirty.stdout.trim().length > 0) {
-        throw new UserError(`${removed.join(", ")} has changes that are not committed. Commit or discard them first, so nothing is hidden from view.`);
+      // Each entry is "XY path"; name only the removed entries that actually hold a change.
+      const changed = dirty.stdout.split(String.fromCharCode(0)).filter(Boolean).map((e) => e.slice(3));
+      const named = removed.filter((r) => changed.some((c) => c === r || c.startsWith(`${r}/`)));
+      if (named.length > 0) {
+        throw new UserError(`${named.join(", ")} has changes that are not committed. Commit or discard them first, so nothing is hidden from view.`);
       }
     }
     await this.write(["sparse-checkout", "set", "--no-cone", ...patterns]);

@@ -27,6 +27,17 @@ If your vault already has submodules, they are found when the plugin loads and y
 - **Sync** fetches, pulls and pushes in one press. A pull that ends in conflicts stops before anything is pushed.
 - The **…** menu has *Show folder in system explorer* and *Open in terminal*. The button beside the folder picker opens the folder's note.
 
+## Including only part of a repository
+
+If you only want some of a repository, such as `docs/` from a code repository, tick **Include only part of the repository** on the wizard's details step (Independent folders cloned from a remote address).
+
+- List the folders and files to include, one per line: `docs`, `README.md`, `CHANGELOG.md`, `RELEASE_NOTES.md`. Anything not listed is never written to your vault.
+- Files keep their place, so `docs/a.md` appears at `<folder>/docs/a.md`.
+- *Also include the SpecDevShip folders* adds `spec`, `analysis`, `investigations` and `pre-production`, including ones the repository only gets later. Untick it to leave them out.
+- *Skip downloading the contents of other files* saves time and space on a big repository. If the server cannot do it, a normal download is used.
+- Later, use **Change included folders…** in the "…" menu. It refuses to hide a folder that has uncommitted changes, so nothing disappears from view.
+- A repository you already set up with Git's sparse checkout is recognized automatically.
+
 ## 5. Optional extras
 
 Turn these on under *Settings > Git Subfolder* when you want them: checking remotes every few minutes, a notice when the remote has new commits, automatic pulls when it is safe, open pull requests, and the link checks described in [Links and sharing](links.md). The full list is in the [settings reference](settings.md).

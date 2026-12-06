@@ -59,7 +59,7 @@ Lets a managed folder hold only chosen folders and files of a remote repository,
 - [x] **TASK-7:** The store passes `sparsePaths()` to the scoped calls and adds `sparse: string[] | undefined` to the folder snapshot. Diagnostics adds "Partial checkout: yes/no" per folder, with no folder names beyond the vault-relative paths already shown. Tests in `tests/store.test.ts` cover a sparse snapshot and the unscoped default.
 
 #### [MODIFY] `README.md`, `CHANGELOG.md`, `docs/getting-started.md`, `docs/troubleshooting.md`
-- [ ] **TASK-8:** Document the option: when to use it, where files land, Independent only, the optional download saving, changing the folders, and how to turn a partial folder into a full one (a short troubleshooting entry: `git sparse-checkout disable` in a terminal). CHANGELOG entry under Unreleased.
+- [x] **TASK-8:** Document the option: when to use it, where files land, Independent only, the optional download saving, changing the folders, and how to turn a partial folder into a full one (a short troubleshooting entry: `git sparse-checkout disable` in a terminal). CHANGELOG entry under Unreleased.
 
 ## Verification Plan
 

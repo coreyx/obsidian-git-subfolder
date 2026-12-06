@@ -229,7 +229,7 @@ The plugin passes in a real Obsidian, meets the quality targets, and a BRAT-inst
     3. Add the GitHub Actions workflow from tech.md: on a tag, install, lint, test, build, verify tag equals both versions, create a prerelease with `main.js`, `manifest.json` and `styles.css`.
     4. Add `CHANGELOG.md`. Validate `manifest.json` fields.
 
-- [ ] **TASK-27: Release the BRAT beta**
+- [x] **TASK-27: Release the BRAT beta**
   - **Associated Acceptance Criteria**: `13.2`, `13.3`, `13.5`
   - **Concrete Steps**:
     1. Run the full verification and the pre-publish privacy scan over every commit message and diff for absolute paths, usernames, non-noreply emails and credentials. Stop and ask if anything is found.

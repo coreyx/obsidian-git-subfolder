@@ -71,7 +71,7 @@ Environment and folder classification are correct, folders can be registered, an
     2. Cover every `FolderKind` with a fixture, including an uninitialized submodule, a gitlink without a `.gitmodules` entry, a repo above the vault, and no parent repository.
     3. Test that an obsidian-git style `git add -A && git commit` in the parent does not change the classification of an independent folder, and that it exposes an exposed one.
 
-- [ ] **TASK-8: Settings and folder registry**
+- [x] **TASK-8: Settings and folder registry**
   - **Associated Acceptance Criteria**: `2.1`, `2.2`, `2.3`, `2.4`
   - **Concrete Steps**:
     1. Implement `settings.ts` with the schema in the design's data model, defaults, `schemaVersion` and load/save.

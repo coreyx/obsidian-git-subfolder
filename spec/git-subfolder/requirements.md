@@ -1,14 +1,16 @@
 ---
-status: approved
+status: draft
 ---
 
 # Requirements Specification: Git Subfolder
 
 ## 1. Project Summary
 
-Git Subfolder is a desktop-only Obsidian plugin for managing one or more vault folders that are versioned as their own Git repositories, nested inside the vault. Each managed folder is either a **submodule** (the parent repository records a pointer to a commit) or a **subtree** (the parent repository stores the files themselves, with a history link to the nested repository).
+Git Subfolder is a desktop-only Obsidian plugin for managing one or more vault folders that are versioned as their own Git repositories, nested inside the vault. Each managed folder is in one of three modes: **independent** (the parent repository does not record the folder at all, and the nested repository and its remote are the folder's only history and backup), **submodule** (the parent repository records a pointer to a commit), or **subtree** (the parent repository stores the files themselves, with a history link to the nested repository).
 
-The motivating use case is working with AI agents on a separately versioned subset of a vault. The agent's work gets its own history, while the vault's regular snapshots and backups still capture that subset, either as a pointer (submodule) or as individual files (subtree).
+The motivating use case is working with AI agents on a separately versioned subset of a vault, typically through a private remote repository that agents can reach over the internet. The vault is itself usually a Git repository, backed up by the obsidian-git plugin with automatic `add -A` commits and pushes. The agent's work gets its own history and remote, and the vault's own history is kept free of that work unless the user chooses a pointer (submodule) or the files (subtree). Independent mode is the default because it suits this use case best.
+
+The plugin must stay safe next to obsidian-git, whose automatic staging of the whole parent would otherwise turn an unregistered nested repository into a broken half-submodule in the user's backups.
 
 The plugin provides its own small Git interface for the operations this workflow needs. It does not replace a general Git client, and it works whether or not the community plugin obsidian-git is installed.
 
@@ -30,7 +32,7 @@ Requirements use the Easy Approach to Requirements Syntax (EARS):
 - **1.0.1 (Ubiquitous)**: The system shall run Git by invoking the system `git` executable, with arguments passed as an argument list and never through a shell string.
 - **1.0.2 (Event-Driven)**: When the plugin loads, the system shall check that `git` is available and record its version, and shall check whether `git subtree` is available.
 - **1.0.3 (Event-Driven)**: When the user opens the Git Subfolder view, the system shall classify the vault as one of: no parent repository, parent repository at the vault root, or parent repository above the vault root.
-- **1.0.4 (Event-Driven)**: When the user selects a folder, the system shall classify it as one of: plain folder, submodule, subtree, standalone nested repository (has its own `.git` but is not registered in the parent), or not applicable (no parent repository and no own repository).
+- **1.0.4 (Event-Driven)**: When the user selects a folder, the system shall classify it as one of: plain folder, independent nested repository (has its own `.git` and is excluded from the parent), submodule, subtree, exposed nested repository (has its own `.git`, is not registered as a submodule and is not excluded from the parent, so a whole-parent `git add -A` would stage it as a broken embedded repository), or not applicable (no parent repository and no own repository).
 - **1.0.5 (State-Driven)**: While the vault has no parent repository, the system shall offer to initialize a parent repository, or to continue with the folder as a standalone repository only.
 - **1.0.6 (Unwanted Behavior)**: If `git` is not found, then the system shall show an explanation and a way to set the executable path in settings, and shall disable Git actions.
 - **1.0.7 (Unwanted Behavior)**: If `git subtree` is not available, then the system shall disable subtree actions only, and shall explain how to enable them.
@@ -38,7 +40,7 @@ Requirements use the Easy Approach to Requirements Syntax (EARS):
 
 #### Acceptance Criteria
 - **1.1**: In a vault with no `.git`, the view reports "no parent repository" and offers initialize-parent and standalone options.
-- **1.2**: In a vault with a parent repository, a folder that is a registered submodule is reported as a submodule, a folder whose files are tracked by the parent and which has a recorded subtree split is reported as a subtree, and an untouched folder is reported as a plain folder.
+- **1.2**: In a vault with a parent repository, a folder that is a registered submodule is reported as a submodule, a folder whose files are tracked by the parent and which has a recorded subtree split is reported as a subtree, a nested repository excluded from the parent is reported as independent, a nested repository neither registered nor excluded is reported as exposed, and an untouched folder is reported as a plain folder.
 - **1.3**: With `git` unavailable, the view shows an error with a settings link and no Git action is runnable.
 - **1.4**: With `git subtree` unavailable, subtree choices are disabled with an explanation while submodule actions still work.
 - **1.5**: `manifest.json` has `isDesktopOnly: true`.
@@ -141,7 +143,7 @@ Requirements use the Easy Approach to Requirements Syntax (EARS):
 
 **User Story**: As a user, I want a wizard that converts a folder into a submodule or subtree, with a new or existing repository, so that I do not have to know the Git commands.
 
-- **7.0.1 (Event-Driven)**: When the user starts setup on a folder, the system shall first ask the goal: "Keep a pointer in my vault" (submodule) or "Keep the files in my vault" (subtree), with a one-line explanation and tradeoff for each, and a recommendation.
+- **7.0.1 (Event-Driven)**: When the user starts setup on a folder, the system shall first ask the goal: "Keep it separate from my vault's history" (independent, the default), "Keep a pointer in my vault" (submodule), or "Keep the files in my vault" (subtree), with a one-line explanation and tradeoff for each.
 - **7.0.2 (Event-Driven)**: When the goal is chosen, the system shall ask whether to create a new repository or use an existing one (a local nested `.git`, or a remote URL), and shall adapt later steps to the answer.
 - **7.0.3 (Ubiquitous)**: The system shall run preflight checks before any change: parent repository present (or offer to initialize), parent working tree clean for the target path, no index lock, `git` and subtree availability, remote reachable when a URL is given, and no path collision.
 - **7.0.4 (Ubiquitous)**: The system shall show a plan listing every Git command to be run and every file it will add, change or move, and shall require a confirm before executing.
@@ -153,21 +155,23 @@ Requirements use the Easy Approach to Requirements Syntax (EARS):
 - **7.0.10 (Event-Driven)**: When setting up a subtree, the system shall add the folder's files to the parent, using `git subtree add` for a remote URL, or for a new repository shall add the files with a commit and offer to create the remote link and first push.
 - **7.0.11 (Event-Driven)**: When setup finishes, the system shall register the folder in the registry, offer to commit the parent-side changes (`.gitmodules` and the path pointer, or the subtree files), and show a summary.
 - **7.0.12 (Unwanted Behavior)**: If the target path already contains files and the chosen route would overwrite them, then the system shall stop and offer a safe alternative rather than overwrite.
+- **7.0.14 (Event-Driven)**: When setting up independent mode, the system shall use the folder's own repository (initializing one, using an existing one, or cloning a remote URL into an empty folder), shall make no commit in the parent, shall add the exclusion described in 9.0.11, and if the folder is already tracked by the parent shall explain that existing parent history keeps the earlier files and offer to remove the folder from the parent's index only, with the files left on disk.
 - **7.0.13 (Optional Feature)**: Where the parent has `.gitignore` rules that match the folder, the system shall detect them and offer to adjust them, showing the exact change.
 
 #### Acceptance Criteria
-- **7.1**: Every one of the six combinations (submodule, subtree) × (new repo, existing local repo, remote URL) completes on test fixtures with a result `git status` agrees with, and no file is lost.
+- **7.1**: Every one of the nine combinations (independent, submodule, subtree) × (new repo, existing local repo, remote URL) completes on test fixtures with a result `git status` agrees with, and no file is lost.
 - **7.2**: The plan screen lists all commands before anything runs, and cancelling at that screen changes nothing.
 - **7.3**: A failure injected at step N stops there, and the summary names the step and the state.
 - **7.4**: Setup on a vault with no parent repository offers to initialize one, and works after that.
 - **7.5**: A folder matched by `.gitignore` is flagged and the offered fix is shown before being applied.
 - **7.6**: A backup copy exists before any move or delete step.
+- **7.7**: Independent setup creates no parent commit, leaves other staged parent files untouched, and a folder tracked by the parent is removed from the parent index only after confirmation, with its files still on disk.
 
 ### REQ-8: Guided teardown
 
 **User Story**: As a user, I want to undo the setup safely, so that I can stop managing a folder, or convert it to ordinary vault files, without damaging history.
 
-- **8.0.1 (Event-Driven)**: When the user starts teardown, the system shall offer the choices that apply to the folder's mode: "Stop managing only" (registry only), "Convert to plain folder, keep files", "Convert to plain folder, keep files and also keep its own repository as a standalone nested repo", and "Remove folder and its files".
+- **8.0.1 (Event-Driven)**: When the user starts teardown, the system shall offer the choices that apply to the folder's mode: "Stop managing only" (registry only), "Convert to plain folder, keep files" (the files become ordinary parent-tracked files, and for independent mode the exclude entry is removed), "Keep files and keep its own repository, excluded from the parent" (becomes independent), and "Remove folder and its files". Because converting a folder into the parent's tracked files copies the agent's work into the parent history, the system shall say so before confirming.
 - **8.0.2 (Ubiquitous)**: The system shall run preflight checks and shall warn about unpushed commits, uncommitted changes, and stashes inside the nested repository, and shall offer to push or commit first.
 - **8.0.3 (Ubiquitous)**: The system shall show a plan of every command and file effect before executing, and shall require a typed or explicit confirmation for any option that removes files.
 - **8.0.4 (Event-Driven)**: When converting a submodule to a plain folder, the system shall deinitialize the submodule, remove its `.gitmodules` entry, remove the parent pointer and `.git/modules` data when the user chose to discard the repository, and re-add the files to the parent as ordinary files.
@@ -195,6 +199,8 @@ Requirements use the Easy Approach to Requirements Syntax (EARS):
 - **9.0.7 (Ubiquitous)**: The system shall not modify global or system Git configuration, and shall write repository-local configuration only where a requirement in this document says it will.
 - **9.0.8 (Ubiquitous)**: The system shall not install Git hooks.
 - **9.0.9 (Unwanted Behavior)**: If a nested repository's `.git` would be absorbed or conflict with the parent's tracking of the folder, then the system shall explain it and stop rather than guess.
+- **9.0.10 (State-Driven)**: While a folder is an exposed nested repository (see 1.0.4), the system shall show a prominent warning that the parent's next whole-repository add will record a broken embedded repository, and shall offer a one-click fix to make it independent, and shall also detect and offer to repair a gitlink already staged or committed in the parent without a matching `.gitmodules` entry.
+- **9.0.11 (Ubiquitous)**: The system shall make a folder independent by adding it to the parent's `.git/info/exclude` by default, with an option to use the parent's `.gitignore` instead, and shall show the exact change before applying it and shall never touch other lines in either file.
 
 #### Acceptance Criteria
 - **9.1**: With unrelated files staged in the parent, a plugin operation leaves those files staged, byte for byte, with the same index entries.
@@ -202,6 +208,9 @@ Requirements use the Easy Approach to Requirements Syntax (EARS):
 - **9.3**: A scripted run of the plugin's operations produces no `git add -A`, `commit -a`, `reset`, `clean` or `stash` on the parent (verified from a command log).
 - **9.4**: Status polling does not create `index.lock`.
 - **9.5**: Global git config is identical before and after a full test run.
+- **9.6**: With a nested repository present and not excluded, the view shows the exposed warning; after the one-click fix, a whole-parent `git add -A` leaves the folder out of the index.
+- **9.7**: With a gitlink staged in the parent index and no `.gitmodules` entry, the view offers a repair, and after it the index has no entry for the path while the nested repository is untouched.
+- **9.8**: Making a folder independent adds exactly one line to `.git/info/exclude`, showing it first, and removing it deletes exactly that line.
 
 ### REQ-10: Coexistence with obsidian-git
 
@@ -212,13 +221,18 @@ Requirements use the Easy Approach to Requirements Syntax (EARS):
 - **10.0.3 (State-Driven)**: While obsidian-git is enabled and the folder is a submodule, the system shall explain that obsidian-git commits the parent's pointer only, and that nested commits are made here.
 - **10.0.4 (State-Driven)**: While obsidian-git is enabled and the folder is a subtree, the system shall explain that obsidian-git will commit the folder's files as part of the parent, which is expected.
 - **10.0.5 (Ubiquitous)**: The system shall tolerate concurrent activity from obsidian-git by following REQ-9's lock and in-progress-operation checks.
-- **10.0.6 (Optional Feature)**: Where the user enables it, the system shall add the managed path to the parent's `.git/info/exclude` so that tools that stage with `add -A` ignore it, with the change shown and reversible.
+- **10.0.6 (Ubiquitous)**: The system shall treat independent mode (9.0.11) as the supported way to keep obsidian-git's automatic `add -A` away from a managed folder.
+- **10.0.7 (State-Driven)**: While obsidian-git is enabled with its "update submodules" option on and any managed folder is a submodule or independent nested repository, the system shall warn that obsidian-git will automatically add, commit with its own message, and push inside that repository on every backup, and shall explain how to turn the option off. The system shall detect this by reading obsidian-git's saved settings read-only and shall not change them.
+- **10.0.8 (State-Driven)**: While obsidian-git is enabled and a managed folder is a submodule, the system shall explain that pulling the parent moves the recorded pointer but does not update the submodule's files until "Initialize / sync" or "Update from remote" is run here.
+- **10.0.9 (Unwanted Behavior)**: If obsidian-git is configured with a custom Git directory or a base path that this plugin cannot resolve to the same parent repository, then the system shall say that parent detection may differ from obsidian-git's and show which repository it used.
 
 #### Acceptance Criteria
 - **10.1**: With obsidian-git absent, every feature works.
 - **10.2**: With obsidian-git present, the diagnostics line reports it, and the guidance text matches the folder's mode.
 - **10.3**: An obsidian-git style `git add -A && git commit` in the parent running while the plugin is idle does not break the plugin's state detection.
-- **10.4**: Toggling the exclude option adds and removes exactly one line, and nothing else, in `.git/info/exclude`.
+- **10.4**: Making a folder independent and reversing it adds and removes exactly one line, and nothing else, in `.git/info/exclude`.
+- **10.5**: With obsidian-git's "update submodules" setting on in a fixture settings file, the warning appears; with it off or obsidian-git absent, it does not.
+- **10.6**: After an obsidian-git style `git add -A && git commit` in the parent with an independent folder present, the parent's commit contains no entry for the folder, and the nested repository's history is unchanged.
 
 ### REQ-11: Settings, identity, authentication and privacy
 
@@ -276,7 +290,4 @@ Requirements use the Easy Approach to Requirements Syntax (EARS):
 
 ## 3. Open questions for review
 
-1. **Sub-folder inside a nested vault**: the plan assumes the parent repository root is the vault root or above. Confirm that a parent above the vault root (vault is a subdirectory of a larger repo) should be supported (REQ-1.0.3). I have assumed yes.
-2. **Default recommendation in the wizard**: submodule is the lighter choice for agent work and repositories that already have a remote, and subtree suits "the backup must contain the files". I have drafted the recommendation as submodule for an existing remote, subtree otherwise. Say if you want a different default.
-3. **Squash default for subtrees**: drafted as squashed, which keeps the parent history short. Tell me if you want full history.
-4. **Automated release**: drafted as a prerelease (REQ-13.0.4), versioned like `0.1.0-beta.1`. BRAT accepts that. Confirm the version naming.
+Decisions already made with the user: a parent above the vault root is supported; independent is the wizard default (it suits agents working through a private remote while obsidian-git backs up the vault); subtrees are squashed by default; the first release is a prerelease versioned `0.1.0-beta.1`; the license is MIT.

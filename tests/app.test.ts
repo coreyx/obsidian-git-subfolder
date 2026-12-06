@@ -1,0 +1,66 @@
+import { afterEach, describe, expect, it } from "vitest";
+import { join } from "node:path";
+import { Core } from "../src/app";
+import { gatherSetupFacts, planSetup } from "../src/core/plans/setup";
+import { buildDiagnostics } from "../src/core/diagnostics";
+import { DEFAULT_SETTINGS, normalizeSettings } from "../src/settings";
+import { Sandbox, git, write } from "./fixtures";
+
+let sb: Sandbox | undefined;
+afterEach(() => sb?.cleanup());
+
+/** A Core over a real vault, with the isolated Git environment used by every other test. */
+async function core(overrides: Record<string, unknown> = {}) {
+  sb = new Sandbox();
+  const { root, vault } = sb.parent();
+  const settings = normalizeSettings({ ...DEFAULT_SETTINGS, ...overrides });
+  const incoming: string[] = [];
+  const c = new Core(
+    { vaultAbs: vault, configDir: ".obsidian", settings, save: async () => undefined, ogit: { isPluginEnabled: () => false, readConfigFile: async () => null }, pluginVersion: "0.0.0-test", onIncoming: (s) => incoming.push(s.id) },
+    {},
+  );
+  await c.init();
+  return { c, root, vault, settings, incoming };
+}
+
+describe("Core", () => {
+  it("detects the environment and runs a setup plan end to end, then reflects it in the store", async () => {
+    const { c, vault, root } = await core();
+    expect(c.env.git.ok).toBe(true);
+    expect(c.env.parent.kind).toBe("root");
+    write(join(vault, "Agent", "n.md"), "n\n");
+    const ctx = c.planContext();
+    const spec = { mode: "independent" as const, source: "new" as const, path: "Agent" };
+    const plan = planSetup(spec, await gatherSetupFacts(ctx, spec), ctx);
+    const report = await c.runPlan(plan, ctx, { confirm: async () => true });
+    expect(report.status).toBe("done");
+    expect(c.store.all().map((s) => [s.folder.path, s.state.kind])).toEqual([["Agent", "independent"]]);
+    expect(git(root, "status", "--porcelain")).toBe("");
+    expect(c.busy).toBe(false);
+  });
+
+  it("puts archives outside the vault by default and honours the backup setting", async () => {
+    const { c, vault, settings } = await core();
+    expect(c.archiveRoot().startsWith(vault)).toBe(false);
+    settings.backupDir = sb!.path("my-backups");
+    expect(c.archiveRoot()).toBe(sb!.path("my-backups"));
+  });
+});
+
+describe("diagnostics (11.4)", () => {
+  it("lists versions, modes and vault-relative paths, with no absolute path and no credentials", async () => {
+    const { c, vault, settings } = await core();
+    await c.registry.add("Agent", "subtree", { subtree: { remote: "https://example.com/org/repo.git", branch: "main", squash: true } });
+    // A stored remote with credentials must never be echoed back, even if one slipped in by hand.
+    settings.folders[0]!.subtree!.remote = "https://user:secret-token@example.com/org/repo.git";
+    await c.store.refresh();
+    const text = buildDiagnostics({ pluginVersion: "1.2.3", env: c.env, ogit: c.ogit, settings, snapshots: c.store.all(), homePath: "/home/someone" });
+    expect(text).toContain("Git Subfolder 1.2.3");
+    expect(text).toContain("- Agent: subtree");
+    expect(text).toContain("https://example.com/org/repo.git");
+    expect(text).not.toContain("secret-token");
+    expect(text).not.toContain("user:");
+    expect(text.replace(/\\/g, "/")).not.toContain(vault.replace(/\\/g, "/"));
+    expect(text).not.toContain(sb!.path(""));
+  });
+});

@@ -172,7 +172,7 @@ The plans for every mode, source and outcome exist, run through one executor, an
 
 Everything above is reachable from a clear, accessible interface with the entry points the requirements list.
 
-- [ ] **TASK-20: Main view**
+- [x] **TASK-20: Main view**
   - **Associated Acceptance Criteria**: `3.4`, `3.5`, `4.1`
   - **Concrete Steps**:
     1. Implement `ui/view.ts` per the layout in the design: folder selector, mode badge, header with the Sync button and counts, banners, branch line, mode card, Incoming list with per-file diffs, change list, commit box, Pull and Push.

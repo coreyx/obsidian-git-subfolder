@@ -1,1 +1,74 @@
-/* Git Subfolder styles. Theme variables only; see src/ui. */
+/* Git Subfolder. Theme variables only, so every theme and both color schemes work. */
+
+.gsf-view { padding: var(--size-4-3); display: flex; flex-direction: column; gap: var(--size-4-2); }
+.gsf-view h3, .gsf-view h4 { margin: 0; }
+.gsf-view p { margin: var(--size-2-1) 0; }
+
+.gsf-header { display: flex; flex-wrap: wrap; align-items: center; gap: var(--size-2-3); }
+.gsf-folder-select { max-width: 14em; }
+.gsf-title { font-weight: var(--font-semibold); }
+.gsf-sync { font-weight: var(--font-semibold); }
+.gsf-sync.is-busy .gsf-btn-icon svg { animation: gsf-spin 1s linear infinite; }
+@keyframes gsf-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .gsf-sync.is-busy .gsf-btn-icon svg { animation: none; } }
+
+.gsf-btn { display: inline-flex; align-items: center; gap: var(--size-2-2); }
+.gsf-btn-icon, .gsf-badge-icon, .gsf-banner-icon { display: inline-flex; }
+.gsf-btn-icon svg, .gsf-badge-icon svg, .gsf-banner-icon svg { width: var(--icon-s); height: var(--icon-s); }
+
+.gsf-badge { display: inline-flex; align-items: center; gap: var(--size-2-1); padding: 0 var(--size-4-2); border: 1px solid var(--background-modifier-border); border-radius: var(--radius-l); font-size: var(--font-ui-smaller); color: var(--text-muted); }
+
+.gsf-banners { display: flex; flex-direction: column; gap: var(--size-2-3); }
+.gsf-banner { display: flex; flex-wrap: wrap; align-items: center; gap: var(--size-2-3); padding: var(--size-2-3) var(--size-4-2); border-radius: var(--radius-m); border: 1px solid var(--background-modifier-border); border-left-width: 4px; background: var(--background-secondary); }
+.gsf-banner-warning { border-left-color: var(--color-orange); }
+.gsf-banner-error { border-left-color: var(--color-red); }
+.gsf-banner-info { border-left-color: var(--color-blue); }
+.gsf-banner-text { flex: 1 1 12em; }
+.gsf-banner-actions { display: flex; gap: var(--size-2-3); }
+
+.gsf-visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+.gsf-branchline { color: var(--text-normal); display: flex; align-items: center; flex-wrap: wrap; }
+.gsf-dim { color: var(--text-muted); }
+.gsf-warn-text { color: var(--text-warning, var(--color-orange)); }
+
+.gsf-card { padding: var(--size-4-2) var(--size-4-3); border: 1px solid var(--background-modifier-border); border-radius: var(--radius-m); background: var(--background-secondary); }
+
+.gsf-section > summary { cursor: pointer; font-weight: var(--font-semibold); }
+.gsf-commits, .gsf-files, .gsf-changes { list-style: none; margin: var(--size-2-2) 0; padding: 0; }
+.gsf-changes-head { display: flex; align-items: center; gap: var(--size-2-3); flex-wrap: wrap; }
+.gsf-changes-head h4 { flex: 1 1 auto; }
+
+.gsf-change { display: flex; flex-wrap: wrap; align-items: center; gap: var(--size-2-3); padding: var(--size-2-1) 0; }
+.gsf-change-letter { font-family: var(--font-monospace); width: 1.2em; text-align: center; color: var(--text-muted); }
+.gsf-file-btn { background: transparent; border: none; box-shadow: none; padding: 0 var(--size-2-2); text-align: left; cursor: pointer; color: var(--text-normal); word-break: break-all; }
+.gsf-file-btn:hover { text-decoration: underline; }
+
+.gsf-diff-holder { flex-basis: 100%; }
+.gsf-diff { margin: var(--size-2-2) 0; max-height: 20em; overflow: auto; font-size: var(--font-smaller); background: var(--background-primary-alt); border-radius: var(--radius-s); padding: var(--size-2-2); white-space: pre; }
+.gsf-diff-line { white-space: pre; }
+.gsf-diff-add { background: var(--background-modifier-success, rgba(0, 160, 0, 0.15)); }
+.gsf-diff-del { background: var(--background-modifier-error, rgba(200, 0, 0, 0.15)); }
+.gsf-diff-hunk, .gsf-diff-meta { color: var(--text-muted); }
+
+.gsf-commit { display: flex; gap: var(--size-2-3); align-items: flex-start; }
+.gsf-commit-text { flex: 1 1 auto; resize: vertical; }
+.gsf-actions { display: flex; gap: var(--size-2-3); }
+
+.gsf-empty { text-align: center; padding: var(--size-4-8) var(--size-4-4); color: var(--text-muted); }
+.gsf-empty-icon svg { width: var(--icon-xl); height: var(--icon-xl); }
+
+/* Wizards */
+.gsf-wizard { max-width: 40em; }
+.gsf-steps { display: flex; gap: var(--size-2-3); margin-bottom: var(--size-4-3); color: var(--text-muted); font-size: var(--font-ui-smaller); }
+.gsf-step-current { color: var(--text-normal); font-weight: var(--font-semibold); }
+.gsf-choice { display: block; padding: var(--size-4-2); margin: var(--size-2-3) 0; border: 1px solid var(--background-modifier-border); border-radius: var(--radius-m); cursor: pointer; }
+.gsf-choice:focus-within, .gsf-choice.is-selected { border-color: var(--interactive-accent); }
+.gsf-choice input { margin-right: var(--size-2-3); }
+.gsf-choice-title { font-weight: var(--font-semibold); }
+.gsf-choice-note { color: var(--text-muted); display: block; margin-left: 1.6em; }
+.gsf-plan-step { margin: var(--size-2-3) 0; }
+.gsf-plan-step code { display: block; white-space: pre-wrap; word-break: break-all; }
+.gsf-result-done { color: var(--text-success, var(--color-green)); }
+.gsf-result-failed { color: var(--text-error, var(--color-red)); }
+.gsf-wizard-nav { display: flex; justify-content: flex-end; gap: var(--size-2-3); margin-top: var(--size-4-4); }

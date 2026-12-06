@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 ---
 
 # Jump to the folder's note, or create it
@@ -23,7 +23,7 @@ None at this time.
 ### Core
 
 #### [MODIFY] `src/core/openTargets.ts`
-- [ ] **TASK-1:** Add `folderNotePath(folderPath)` returning the vault path of the folder's note (`<folder>/<name>.md`, where `<name>` is the folder's last path segment). Unit tests in `tests/openTargets.test.ts` cover nested and top-level folders, names with spaces and non-ASCII characters, and a trailing slash.
+- [/] **TASK-1:** Add `folderNotePath(folderPath)` returning the vault path of the folder's note (`<folder>/<name>.md`, where `<name>` is the folder's last path segment). Unit tests in `tests/openTargets.test.ts` cover nested and top-level folders, names with spaces and non-ASCII characters, and a trailing slash.
 
 ### View
 

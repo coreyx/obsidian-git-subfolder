@@ -4,6 +4,13 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+## [0.1.0-beta.3]
+
+### Fixed
+- The branch list now opens next to the menu you used instead of at the middle of the window.
+- The branch, tracking remote and ahead/behind text is spaced instead of running together.
+- Long diff lines and long file names wrap instead of running outside the view.
+
 ## [0.1.0-beta.2]
 
 ### Added

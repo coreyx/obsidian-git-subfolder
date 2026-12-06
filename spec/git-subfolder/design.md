@@ -376,7 +376,7 @@ Commit message [ suggested text            ]  [ Commit ]
 | REQ-10 | `ogit.ts` (D14), D4, banner rules |
 | REQ-11 | `settings.ts`, `errors.ts` and `log.ts` redaction (D15), commit identity check |
 | REQ-12 | D11 (async, process tree), D13 (scoped refresh), accessibility rules in UI section, `onunload` |
-| Proposed REQ-14 (sync, see D16) | `repo.ts` sync/incoming, `store.ts` auto-fetch and `syncAll`, `view.ts` header button and Incoming section, commands, status bar |
+| REQ-14 (sync, see D16) | `repo.ts` sync/incoming, `store.ts` auto-fetch and `syncAll`, `view.ts` header button and Incoming section, commands, status bar |
 | REQ-13 | tech.md release workflow; version script; README and LICENSE (MIT) |
 
 Every acceptance criterion maps to at least one of these components. The criteria that need the real thing rather than a unit test (1.5, 3.1 to 3.5, 12.4, 13.3) are covered in the in-app checks planned in `tasks.md` with the `obsidian-plugin-testing` skill.

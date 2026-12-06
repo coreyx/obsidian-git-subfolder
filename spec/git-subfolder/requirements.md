@@ -1,5 +1,5 @@
 ---
-status: approved
+status: draft
 ---
 
 # Requirements Specification: Git Subfolder
@@ -293,6 +293,35 @@ Requirements use the Easy Approach to Requirements Syntax (EARS):
 - **13.3**: Downloading the release assets into a clean test vault's `.obsidian/plugins/git-subfolder/` loads and enables the plugin with no console errors.
 - **13.4**: The release's tag, `manifest.json` version and `package.json` version are identical.
 - **13.5**: A search of the outgoing history finds no absolute local path, non-noreply email or credentials.
+
+### REQ-14: Sync and incoming changes
+
+**User Story**: As a user whose agents push to a remote, I want to see what arrived and pull it with one action, so that I can keep working alongside the agent without using a terminal.
+
+- **14.0.1 (Ubiquitous)**: The system shall provide a Sync action for a managed folder that fetches, pulls any incoming commits, and then pushes any outgoing commits, and shall report one summary line (commits and files pulled, commits pushed).
+- **14.0.2 (Ubiquitous)**: The system shall provide the Sync action as a primary button in the view header showing the folder's behind and ahead counts, and as commands "Sync active folder", "Sync all managed folders", "Fetch all", "Pull active folder" and "Push active folder", each assignable to a hotkey.
+- **14.0.3 (Ubiquitous)**: The system shall offer Sync from the folder's context menu in the file explorer, from the status-bar item, and from the ribbon icon's context menu as "Sync all".
+- **14.0.4 (Unwanted Behavior)**: If a sync's pull leaves conflicts or cannot complete, then the system shall stop before pushing, shall report the state, and shall not stash, reset or resolve anything.
+- **14.0.5 (State-Driven)**: While auto-fetch is enabled, the system shall run a read-only `git fetch --prune` for each managed folder at the configured interval (default 5 minutes, 0 turns it off), on opening the view, and on the Obsidian window regaining focus.
+- **14.0.6 (Event-Driven)**: When a fetch finds new remote commits, the system shall show the count in the view, the folder selector and the status bar, and shall show a notice once per change when notifications are enabled.
+- **14.0.7 (State-Driven)**: While a folder is behind its upstream, the system shall list the incoming commits (author, subject, time) and the files they change, and shall let the user open the diff of each file.
+- **14.0.8 (Event-Driven)**: When a pull completes, the system shall list the files it changed and offer to open them.
+- **14.0.9 (Optional Feature)**: Where "pull automatically when safe" is enabled, the system shall pull after a fetch only when the folder has no local changes and the pull is a fast-forward.
+- **14.0.10 (Event-Driven)**: When Sync runs on a submodule, the system shall afterwards offer, or where enabled in settings perform, the update of the parent pointer scoped to that path only.
+- **14.0.11 (Event-Driven)**: When Sync all runs, the system shall process folders one after another, continue after a folder fails, and show a per-folder result.
+- **14.0.12 (Event-Driven)**: When a sync is running, the system shall show progress and a Cancel control that stops the Git process and its child processes.
+
+#### Acceptance Criteria
+- **14.1**: With a commit pushed to the remote by another clone, one Sync press brings it into the folder and shows "Pulled 1 commit".
+- **14.2**: With local commits and no remote changes, Sync pushes them and reports the count.
+- **14.3**: A conflicting pull stops Sync before any push, lists the conflicts, and `git log @{upstream}` on the remote is unchanged.
+- **14.4**: With auto-fetch on, a remote commit is shown as "1 new from remote" within one interval, and no file in the working tree changed.
+- **14.5**: The Incoming section lists the commit and its changed files, and opening a file shows its diff.
+- **14.6**: Each command in 14.0.2 appears in the command palette and runs; the context-menu, status-bar and ribbon-menu entries run Sync.
+- **14.7**: With "pull automatically when safe" on, a dirty folder is not pulled and a clean fast-forward folder is.
+- **14.8**: Sync all with one failing folder still syncs the others and reports both results.
+- **14.9**: Cancel during a long sync leaves no running `git` process.
+
 
 ## 3. Open questions for review
 

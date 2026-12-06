@@ -147,7 +147,7 @@ The plans for every mode, source and outcome exist, run through one executor, an
     2. Show the exact change before applying it, and record the line in the registry.
     3. Test with a file lacking a trailing newline, CRLF, duplicate lines, a worktree, and paths with spaces, `#`, `!` and a non-ASCII character.
 
-- [ ] **TASK-17: Setup planners**
+- [x] **TASK-17: Setup planners**
   - **Associated Acceptance Criteria**: `7.1`, `7.4`, `7.5`, `7.7`, `10.6`
   - **Concrete Steps**:
     1. Implement `plans/setup.ts` for the three modes and sources in design D7, including the offer to initialize a missing parent, the default-branch lookup, the non-empty clone route, and the `.gitignore` match detection.

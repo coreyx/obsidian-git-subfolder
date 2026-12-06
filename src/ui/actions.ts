@@ -1,7 +1,9 @@
-import { Notice, type App, TFolder } from "obsidian";
+import { shell } from "electron";
+import { Notice, TFile, type App, TFolder } from "obsidian";
 import type { Core } from "../app";
 import { describeError, type FolderSnapshot } from "../core/store";
 import { renderCommitMessage } from "../core/commitMessage";
+import { folderAbsPath } from "../core/openTargets";
 import { GitError } from "../git/errors";
 
 /** Things the interface can open; implemented by the plugin so views stay decoupled from wizards. */
@@ -22,6 +24,28 @@ export class Actions {
 
   /** @param app Obsidian application. @param core Git services. @param open Wizard and view openers. */
   constructor(readonly app: App, readonly core: Core, readonly open: Openers) {}
+
+  /** Shows a folder in the system's file manager. Says why in a notice when it cannot. */
+  async showFolder(snap: FolderSnapshot): Promise<void> {
+    const abs = folderAbsPath(this.core.host.vaultAbs, snap.folder.path);
+    if (!abs) {
+      new Notice("That folder is outside the vault, so it was not opened.");
+      return;
+    }
+    // openPath reports a failure as text instead of throwing.
+    const problem = await shell.openPath(abs);
+    if (problem) new Notice(`Could not open the folder: ${problem}`, 8000);
+  }
+
+  /** Opens a note of the vault in Obsidian, by its vault-relative path. */
+  async openNote(vaultPath: string): Promise<void> {
+    const file = this.app.vault.getAbstractFileByPath(vaultPath);
+    if (!(file instanceof TFile)) {
+      new Notice("Obsidian does not have that note yet. Try again in a moment.");
+      return;
+    }
+    await this.app.workspace.getLeaf("tab").openFile(file);
+  }
 
   /** Tells the user about a failure in plain words and logs nothing sensitive. */
   fail(e: unknown): void {

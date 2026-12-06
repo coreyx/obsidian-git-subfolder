@@ -28,11 +28,11 @@ None at this time.
 ### View
 
 #### [MODIFY] `src/ui/view.ts`, `src/ui/actions.ts`
-- [ ] **TASK-2:** Add a "Show folder in system explorer" item (icon `folder-open`) to the "…" menu, shown whenever a folder is selected. It calls Electron's `shell.openPath` on `folderAbsPath(...)` and shows a Notice with the reason if the folder is missing or the call returns an error.
-- [ ] **TASK-3:** Add an "Open note" icon button (`file-text`, accessible name "Open note <path>") to each change row for which `noteVaultPath` returns a path. It opens the note in a tab through the workspace and shows a Notice if the file is not in the vault index.
+- [x] **TASK-2:** Add a "Show folder in system explorer" item (icon `folder-open`) to the "…" menu, shown whenever a folder is selected. It calls Electron's `shell.openPath` on `folderAbsPath(...)` and shows a Notice with the reason if the folder is missing or the call returns an error.
+- [x] **TASK-3:** Add an "Open note" icon button (`file-text`, accessible name "Open note <path>") to each change row for which `noteVaultPath` returns a path. It opens the note in a tab through the workspace and shows a Notice if the file is not in the vault index.
 
 #### [MODIFY] `styles.css`, `README.md`, `CHANGELOG.md`
-- [ ] **TASK-4:** Keep the row from overflowing in a narrow pane with the extra button. Document both shortcuts in the README, and add them under Unreleased in the CHANGELOG.
+- [x] **TASK-4:** Keep the row from overflowing in a narrow pane with the extra button. Document both shortcuts in the README, and add them under Unreleased in the CHANGELOG.
 
 ## Verification Plan
 

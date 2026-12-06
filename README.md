@@ -18,6 +18,8 @@ Not sure? Pick Independent.
 
 **Sync** fetches, pulls what is incoming and pushes what is outgoing, in one press. Before you pull, the **Incoming** list shows the remote's new commits and the files they change, with diffs. A pull that ends in conflicts stops before anything is pushed.
 
+In the Changes list, the note button next to a changed Markdown file opens that note in Obsidian. The "…" menu has **Show folder in system explorer**.
+
 Optional, in settings: check remotes every few minutes (read-only; no file changes), a notice when the remote has new commits, and pulling automatically only when a folder is clean and the pull can fast-forward.
 
 Commands (command palette): open the view, set up a folder, sync the active folder, sync all, check all for new changes, pull, push, commit, refresh, copy diagnostics.

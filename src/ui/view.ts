@@ -2,6 +2,7 @@ import { ItemView, Menu, Notice, setIcon, type WorkspaceLeaf } from "obsidian";
 import type { Core } from "../app";
 import type { FolderSnapshot } from "../core/store";
 import { latestRows } from "../core/latest";
+import { noteVaultPath } from "../core/openTargets";
 import { describePullRequestState } from "../core/prs";
 import { branchUrlFor, hostOfRemote, remoteBranchOf, remoteUrlFor, siteName } from "../core/remoteLinks";
 import type { HostKind } from "../settings";
@@ -130,6 +131,7 @@ export class GitSubfolderView extends ItemView {
     const menu = new Menu();
     menu.addItem((i) => i.setTitle("Set up another folder…").setIcon("folder-plus").onClick(() => this.actions.open.openSetup()));
     if (snap) {
+      menu.addItem((i) => i.setTitle("Show folder in system explorer").setIcon("folder-open").onClick(() => void this.actions.showFolder(snap)));
       menu.addItem((i) => i.setTitle("Finish, or stop managing, this folder…").setIcon("flag").onClick(() => this.actions.open.openFinish(snap.id)));
       const svc = this.core.store.services(snap.folder, snap.state);
       if (svc.repo) menu.addItem((i) => i.setTitle("Switch branch…").setIcon("git-branch").onClick(() => void this.pickBranch(snap, { x: ev.clientX, y: ev.clientY })));
@@ -440,6 +442,8 @@ export class GitSubfolderView extends ItemView {
     const key = `${staged ? "s" : "w"}:${c.path}`;
     const name = button(li, { text: `${changeLabel(c)}  ${c.path}`, cls: "gsf-file-btn", label: `Show the diff of ${c.path}`, onClick: () => this.toggleDiff(key) });
     name.setAttribute("aria-expanded", String(this.openDiffs.has(key)));
+    const note = noteVaultPath({ folderPath: snap.folder.path, fromRepoRoot: !svc.repo, repoOffset: this.core.env.parent.model?.offset }, c);
+    if (note) button(li, { icon: "file-text", label: `Open note ${c.path}`, cls: "gsf-note-btn", onClick: () => this.actions.openNote(note) });
     if (!staged) button(li, { icon: "undo-2", label: `Discard changes to ${c.path}`, onClick: () => this.discard(snap, c) });
     if (this.openDiffs.has(key)) {
       const holder = li.createDiv({ cls: "gsf-diff-holder" });

@@ -8,6 +8,8 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 - The remote, the branch and the latest commit (yours and the remote's) are links to their pages on GitHub, GitLab, Bitbucket, Codeberg or a self-hosted server you list in settings. An unpushed commit says so instead of linking.
 - Optional list of open pull requests (off by default): GitHub through the GitHub CLI, Forgejo through its API with a token kept in Obsidian's secret storage.
 - A button to add an unlisted server from the view.
+- "Show folder in system explorer" in the "…" menu.
+- An "Open note" button on each changed Markdown file in the Changes list, which opens the note in Obsidian.
 
 ### Fixed
 - A file Git lists as modified when its content is identical to the last commit (a stale index, seen with line-ending conversion on Windows) no longer shows in the Changes list.

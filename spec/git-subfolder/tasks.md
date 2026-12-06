@@ -140,7 +140,7 @@ The plans for every mode, source and outcome exist, run through one executor, an
     2. Implement `core/archive.ts` (archive location outside the vault and repo root, standalone repo for an absorbed submodule, manifest) and the rule that a destructive step needs a prior archive of the same path or an explicit decline.
     3. Test: cancelling at the plan screen changes nothing, a failure injected at step N stops there with an accurate report, and the archive exists before any delete step.
 
-- [ ] **TASK-16: Exclude file editing**
+- [x] **TASK-16: Exclude file editing**
   - **Associated Acceptance Criteria**: `9.8`, `10.4`
   - **Concrete Steps**:
     1. Implement `core/exclude.ts`: resolve `info/exclude` through `rev-parse --git-path`, escape pattern characters, add exactly one line, remove exactly that line, support `.gitignore` as the alternative, and preserve every other line and the file's line endings.

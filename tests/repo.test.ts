@@ -172,3 +172,44 @@ describe("commit message template", () => {
     expect(renderCommitMessage("update {{folder}} ({{count}} files) {{date}} {{nope}}", { folder: "Agent", count: 3, date: d })).toBe("update Agent (3 files) 2026-12-05 09:07 {{nope}}");
   });
 });
+
+describe("NestedRepo tracked remote (TASK-5)", () => {
+  it("is undefined with no remote", async () => {
+    const { repo } = setup();
+    expect(await repo.trackedRemote()).toBeUndefined();
+  });
+
+  it("follows the remote the current branch tracks", async () => {
+    const { dir, repo } = setup();
+    git(dir, "remote", "add", "origin", "https://github.com/octo/one.git");
+    git(dir, "remote", "add", "other", "https://github.com/octo/two.git");
+    git(dir, "config", "branch.main.remote", "other");
+    expect(await repo.trackedRemote()).toEqual({ name: "other", url: "https://github.com/octo/two.git" });
+  });
+
+  it("falls back to origin, then to the only remote", async () => {
+    const { dir, repo } = setup();
+    git(dir, "remote", "add", "forge", "https://github.com/octo/only.git");
+    expect((await repo.trackedRemote())?.name).toBe("forge");
+    git(dir, "remote", "add", "origin", "https://github.com/octo/one.git");
+    expect((await repo.trackedRemote())?.name).toBe("origin");
+    git(dir, "remote", "add", "third", "https://github.com/octo/three.git");
+    git(dir, "remote", "remove", "origin");
+    expect(await repo.trackedRemote()).toBeUndefined();
+  });
+
+  it("ignores a branch that tracks another local branch", async () => {
+    const { dir, repo } = setup();
+    git(dir, "remote", "add", "origin", "https://github.com/octo/one.git");
+    git(dir, "config", "branch.main.remote", ".");
+    expect((await repo.trackedRemote())?.name).toBe("origin");
+  });
+
+  it("removes credentials from the address it returns", async () => {
+    const { dir, repo } = setup();
+    git(dir, "remote", "add", "origin", "https://alice:s3cret-token@github.com/octo/one.git");
+    const r = await repo.trackedRemote();
+    expect(r?.url).toBe("https://github.com/octo/one.git");
+    expect(JSON.stringify(r)).not.toContain("s3cret");
+  });
+});

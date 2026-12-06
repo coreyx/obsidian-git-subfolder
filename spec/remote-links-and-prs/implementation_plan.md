@@ -61,7 +61,7 @@ None at this time. The one decision with an alternative, the minimum Obsidian ve
 ### Reading the data from Git
 
 #### [MODIFY] `src/core/repo.ts`
-- [ ] **TASK-5:** `trackedRemote()`: the remote name of the current branch's upstream (`branch.<name>.remote`), else `origin`, else the only remote; returns its cleaned URL.
+- [x] **TASK-5:** `trackedRemote()`: the remote name of the current branch's upstream (`branch.<name>.remote`), else `origin`, else the only remote; returns its cleaned URL.
 - [ ] **TASK-6:** `latestCommits()`: the current commit (hash, short hash, subject, author, time, and whether the remote contains it, checked with `merge-base --is-ancestor HEAD @{upstream}`) and the upstream's tip commit (same fields). Either is `undefined` when it does not exist.
 
 #### [MODIFY] `src/core/store.ts`

@@ -2,6 +2,7 @@ import { rm } from "node:fs/promises";
 import { resolve, sep } from "node:path";
 import { GitError, UserError, classifyStderr, explain } from "../git/errors";
 import { assertWritable, findBusyMarkers, type BusyMarker } from "../git/locks";
+import { redact } from "../git/log";
 import { LOG_FORMAT, parseLog, parseNameStatus, parseStatusV2, type BranchInfo, type CommitSummary, type FileChange, type StatusChange } from "../git/parse";
 import type { RepoQueue } from "../git/queue";
 import type { GitRunner, RunResult } from "../git/runner";
@@ -344,6 +345,27 @@ export class NestedRepo {
   async remoteUrl(name: string): Promise<string | undefined> {
     const r = await this.read(["remote", "get-url", name], { allowFailure: true });
     return r.code === 0 ? r.stdout.trim() : undefined;
+  }
+
+  /**
+   * The remote this folder talks to: the one its current branch tracks, else
+   * `origin`, else the only remote there is. The address is returned without
+   * any credentials, so it is safe to show or turn into a link.
+   * @returns the name and cleaned address, or `undefined` when there is no remote.
+   */
+  async trackedRemote(): Promise<{ name: string; url: string } | undefined> {
+    const head = (await this.read(["symbolic-ref", "--short", "-q", "HEAD"], { allowFailure: true })).stdout.trim();
+    const names = await this.remotes();
+    let name: string | undefined;
+    if (head) {
+      const configured = (await this.read(["config", "--get", `branch.${head}.remote`], { allowFailure: true })).stdout.trim();
+      // "." means the branch tracks another local branch, which is not a remote.
+      if (configured && configured !== "." && names.includes(configured)) name = configured;
+    }
+    name ??= names.includes("origin") ? "origin" : names.length === 1 ? names[0] : undefined;
+    if (!name) return undefined;
+    const url = await this.remoteUrl(name);
+    return url ? { name, url: redact(url) } : undefined;
   }
 
   /** Adds a remote. The URL must not contain credentials. */

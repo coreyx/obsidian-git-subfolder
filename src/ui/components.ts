@@ -1,4 +1,4 @@
-import { setIcon } from "obsidian";
+import { moment, setIcon } from "obsidian";
 import type { StatusChange } from "../git/parse";
 
 /** Options for {@link button}. */
@@ -79,6 +79,50 @@ export function renderDiff(parent: HTMLElement, text: string): void {
     const kind = line.startsWith("+++") || line.startsWith("---") ? "meta" : line.startsWith("@@") ? "hunk" : line.startsWith("+") ? "add" : line.startsWith("-") ? "del" : "ctx";
     box.createDiv({ cls: ["gsf-diff-line", `gsf-diff-${kind}`], text: line });
   }
+}
+
+/** Options for {@link externalLink}. */
+export interface LinkOptions {
+  text: string;
+  /** The address. Anything but `https://` is refused and shown as plain text instead. */
+  href: string;
+  /** Accessible name, such as "Open branch main on GitHub". */
+  label: string;
+  /** Show the small "opens outside Obsidian" icon (default true). */
+  icon?: boolean;
+  cls?: string;
+}
+
+/**
+ * A real link that opens in the user's browser. It is a focusable `<a>` with an
+ * accessible name, so it works with the keyboard and screen readers. The
+ * address is checked to be `https`, and the text is set as text, never markup.
+ */
+export function externalLink(parent: HTMLElement, opts: LinkOptions): HTMLElement {
+  if (!/^https:\/\//i.test(opts.href)) return disabledLink(parent, opts.text, "This address cannot be opened.", opts.cls);
+  const a = parent.createEl("a", { cls: ["gsf-link", ...(opts.cls ? [opts.cls] : [])], href: opts.href, attr: { "aria-label": opts.label, title: opts.href, rel: "noopener noreferrer" } });
+  a.createSpan({ text: opts.text });
+  if (opts.icon !== false) setIcon(a.createSpan({ cls: "gsf-link-icon" }), "external-link");
+  a.addEventListener("click", (ev) => {
+    // Open it ourselves, once, so Obsidian's own link handling does not open it a second time.
+    ev.preventDefault();
+    ev.stopPropagation();
+    window.open(opts.href);
+  });
+  return a;
+}
+
+/**
+ * Text standing where a link would be, when there is nothing to link to. The
+ * reason is in the tooltip and in the accessible name, so it is not just greyed out.
+ */
+export function disabledLink(parent: HTMLElement, text: string, why: string, cls?: string): HTMLElement {
+  return parent.createSpan({ cls: ["gsf-link-off", ...(cls ? [cls] : [])], text, attr: { title: why, "aria-label": `${text} (${why})`, tabindex: "0" } });
+}
+
+/** "3 hours ago" for a time in Unix seconds, or an empty string when the time is unknown. */
+export function relativeTime(unixSeconds: number): string {
+  return unixSeconds > 0 ? moment.unix(unixSeconds).fromNow() : "";
 }
 
 /** A small pill with text, used for mode and state badges. */

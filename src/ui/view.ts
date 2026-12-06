@@ -1,11 +1,13 @@
 import { ItemView, Menu, Notice, setIcon, type WorkspaceLeaf } from "obsidian";
 import type { Core } from "../app";
 import type { FolderSnapshot } from "../core/store";
+import { branchUrlFor, hostOfRemote, remoteBranchOf, remoteUrlFor, siteName } from "../core/remoteLinks";
+import type { HostKind } from "../settings";
 import { UnpushedPointerError } from "../core/submodule";
 import type { StatusChange } from "../git/parse";
 import { UserError } from "../git/errors";
 import type { Actions } from "./actions";
-import { badge, banner, button, changeLabel, changeLetter, modeLabel, renderDiff } from "./components";
+import { badge, banner, button, changeLabel, changeLetter, disabledLink, externalLink, modeLabel, renderDiff } from "./components";
 import { confirmDialog } from "./confirm";
 
 /** Identifier Obsidian uses for the view. */
@@ -180,13 +182,8 @@ export class GitSubfolderView extends ItemView {
     if (st?.conflicts.length) {
       banner(area, "error", `Merge conflicts in ${st.conflicts.length} file(s): ${st.conflicts.map((c) => c.path).join(", ")}. Resolve them in your editor, then stage and commit, or abort the merge.`, [{ text: "Abort merge", icon: "undo", onClick: () => this.abortMerge(snap) }]);
     }
-    if (st) {
-      const line = el.createDiv({ cls: "gsf-branchline" });
-      setIcon(line.createSpan(), "git-branch");
-      line.createSpan({ text: st.branch.head ?? "(not on a branch)" });
-      if (st.branch.upstream) line.createSpan({ cls: "gsf-dim", text: `tracking ${st.branch.upstream}` });
-      line.createSpan({ cls: "gsf-dim", text: `ahead ${snap.ahead}, behind ${snap.behind}` });
-    }
+    if (st) this.renderBranchLine(el, snap);
+    this.renderRemoteLine(el, snap);
     this.renderModeCard(el, snap);
     this.renderIncoming(el, snap);
     if (st) {
@@ -196,6 +193,69 @@ export class GitSubfolderView extends ItemView {
     const row = el.createDiv({ cls: "gsf-actions" });
     button(row, { text: "Pull", icon: "arrow-down", disabled: !!snap.busy, onClick: () => this.actions.pull(snap) });
     button(row, { text: "Push", icon: "arrow-up", disabled: !!snap.busy, onClick: () => this.actions.push(snap) });
+  }
+
+  /** The branch, as a link to that branch on the remote when it has been pushed, with how far it is from the remote. */
+  private renderBranchLine(el: HTMLElement, snap: FolderSnapshot): void {
+    const st = snap.status!;
+    const line = el.createDiv({ cls: "gsf-branchline" });
+    setIcon(line.createSpan(), "git-branch");
+    const parsed = snap.links?.parsed;
+    const head = st.branch.head;
+    // A subtree folder shows the vault repository's branch, which is not a branch of the folder's own remote.
+    if (!head) line.createSpan({ text: "(not on a branch)" });
+    else if (parsed && snap.state.kind !== "subtree") {
+      const remoteBranch = remoteBranchOf(st.branch.upstream, snap.links?.name);
+      const url = remoteBranch ? branchUrlFor(parsed, remoteBranch) : undefined;
+      if (remoteBranch && url) externalLink(line, { text: head, href: url, label: `Open branch ${remoteBranch} on ${siteName(parsed)}` });
+      else disabledLink(line, head, "This branch is not on the remote yet, so it has no page there.");
+    } else line.createSpan({ text: head });
+    if (st.branch.upstream) line.createSpan({ cls: "gsf-dim", text: `tracking ${st.branch.upstream}` });
+    line.createSpan({ cls: "gsf-dim", text: `ahead ${snap.ahead}, behind ${snap.behind}` });
+  }
+
+  /** Where the remote lives: a link when the server is known, otherwise its address and a way to add the server. */
+  private renderRemoteLine(el: HTMLElement, snap: FolderSnapshot): void {
+    const links = snap.links;
+    const row = el.createDiv({ cls: "gsf-remoteline" });
+    setIcon(row.createSpan(), "globe");
+    if (!links) {
+      row.createSpan({ cls: "gsf-dim", text: "No remote set up" });
+      return;
+    }
+    const parsed = links.parsed;
+    if (parsed) {
+      externalLink(row, { text: parsed.path, href: remoteUrlFor(parsed), label: `Open ${parsed.path} on ${siteName(parsed)}` });
+      row.createSpan({ cls: "gsf-dim", text: `on ${siteName(parsed)}` });
+      const rec = snap.folder.subtree;
+      const url = snap.state.kind === "subtree" && rec ? branchUrlFor(parsed, rec.branch) : undefined;
+      if (rec && url) {
+        row.createSpan({ cls: "gsf-dim", text: "branch" });
+        externalLink(row, { text: rec.branch, href: url, label: `Open branch ${rec.branch} on ${siteName(parsed)}` });
+      }
+      return;
+    }
+    row.createSpan({ text: links.url });
+    const host = hostOfRemote(links.url);
+    if (!host) {
+      row.createSpan({ cls: "gsf-dim", text: "No web page to link to" });
+      return;
+    }
+    row.createSpan({ cls: "gsf-dim", text: "Server not listed, so no links." });
+    button(row, { text: `Add ${host}…`, icon: "link", label: `Add ${host} as a server so its remotes get links`, onClick: (ev) => this.chooseHostKind(ev, host) });
+  }
+
+  /** Asks what kind of server an unlisted host is, then adds it to the settings. */
+  private chooseHostKind(ev: MouseEvent, host: string): void {
+    const menu = new Menu();
+    const kinds: [HostKind, string][] = [["forgejo", "Forgejo or Gitea"], ["github", "GitHub Enterprise"], ["gitlab", "GitLab"], ["bitbucket", "Bitbucket"]];
+    for (const [kind, name] of kinds) {
+      menu.addItem((i) => i.setTitle(`Treat ${host} as ${name}`).onClick(async () => {
+        const problem = await this.core.addHost(host, kind);
+        if (problem) new Notice(problem);
+      }));
+    }
+    menu.showAtMouseEvent(ev);
   }
 
   private renderModeCard(el: HTMLElement, snap: FolderSnapshot): void {
@@ -218,7 +278,8 @@ export class GitSubfolderView extends ItemView {
     } else if (snap.state.kind === "subtree" && snap.subtree && svc.subtree) {
       const card = el.createDiv({ cls: "gsf-card" });
       card.createEl("h4", { text: "Subtree" });
-      card.createEl("p", { text: `Remote ${svc.subtree.record.remote}, branch ${svc.subtree.record.branch}.` });
+      // The stored address could hold credentials if the settings file was edited by hand, so show the cleaned one.
+      card.createEl("p", { text: `Remote ${snap.links?.url ?? "unknown"}, branch ${svc.subtree.record.branch}.` });
       const u = snap.subtree.unpushed;
       card.createEl("p", { text: u === "unknown" ? "Unpushed commits: unknown until the first push or sync." : `Vault commits touching this folder since the last push: ${u}.` });
       if (snap.subtree.remoteMoved === true) card.createEl("p", { text: "The remote has new commits." });

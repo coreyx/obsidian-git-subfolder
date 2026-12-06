@@ -6,13 +6,14 @@ import { buildDiagnostics } from "./core/diagnostics";
 import { ogitNotices, probeObsidianGit, type OgitHost, type OgitNotice, type OgitProbe } from "./core/ogit";
 import { executePlan, type ExecuteHooks, type Plan, type PlanContext, type PlanReport } from "./core/plan";
 import { httpsGet } from "./core/http";
+import { normalizeHostName, validateHostEntry } from "./core/hosts";
 import { FolderRegistry, discoverSubmodules } from "./core/registry";
 import { FolderStore, type FolderSnapshot, type StoreDeps } from "./core/store";
 import { ParentGuard } from "./git/guard";
 import { CommandLog } from "./git/log";
 import { RepoQueue } from "./git/queue";
 import { GitRunner } from "./git/runner";
-import type { PluginSettings } from "./settings";
+import type { HostKind, PluginSettings } from "./settings";
 
 /** What the core needs from the Obsidian plugin object. */
 export interface CoreHost {
@@ -62,6 +63,19 @@ export class Core {
       },
       ...storeOverrides,
     });
+  }
+
+  /**
+   * Adds a server to the user's list so its remotes get links.
+   * @returns a sentence explaining why it was not added, or `undefined` when it was.
+   */
+  async addHost(host: string, kind: HostKind): Promise<string | undefined> {
+    const problem = validateHostEntry({ host }, this.host.settings.customHosts);
+    if (problem) return problem;
+    this.host.settings.customHosts.push({ host: normalizeHostName(host)!, kind });
+    await this.host.save();
+    await this.store.refresh();
+    return undefined;
   }
 
   /** Looks up pull requests now (the Refresh button, and when the setting is switched on). */

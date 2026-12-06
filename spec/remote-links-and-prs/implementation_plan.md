@@ -80,7 +80,7 @@ None at this time. The one decision with an alternative, the minimum Obsidian ve
 ### Interface
 
 #### [MODIFY] `src/ui/view.ts`, `src/ui/components.ts`, `styles.css`
-- [ ] **TASK-12:** Branch area: the remote shown as a link (`owner/repo`, with the host named), and the branch name as a link to that branch. Real `<a>` elements with an external-link icon, an accessible name such as "Open branch main on GitHub", and keyboard focus. When a link cannot be made, show plain text with a tooltip saying why (no remote, host not listed, not pushed). For an unlisted host, a "Treat this host as..." action that adds it to the settings with the kind you pick.
+- [x] **TASK-12:** Branch area: the remote shown as a link (`owner/repo`, with the host named), and the branch name as a link to that branch. Real `<a>` elements with an external-link icon, an accessible name such as "Open branch main on GitHub", and keyboard focus. When a link cannot be made, show plain text with a tooltip saying why (no remote, host not listed, not pushed). For an unlisted host, a "Treat this host as..." action that adds it to the settings with the kind you pick.
 - [ ] **TASK-13:** Two commit lines, "Yours" and "Remote": short hash as a link, subject, and a relative time. The "Yours" line shows "not pushed" and no link when the remote does not contain the commit.
 - [ ] **TASK-14:** A "Pull requests" section, hidden unless the setting is on: a count, a Refresh button, and one row per pull request (`#number`, title, draft badge, author, branch) linking to its page. Empty list and each failure state get one clear sentence, with "Add a token" pointing to the setting for `needs-token` and `bad-token`. Long titles wrap; nothing runs outside the pane.
 

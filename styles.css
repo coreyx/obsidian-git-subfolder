@@ -30,6 +30,13 @@
 
 .gsf-branchline { color: var(--text-normal); display: flex; align-items: center; flex-wrap: wrap; gap: var(--size-2-1) var(--size-4-2); }
 .gsf-dim { color: var(--text-muted); }
+.gsf-remoteline { display: flex; align-items: center; flex-wrap: wrap; gap: var(--size-2-1) var(--size-4-2); min-width: 0; overflow-wrap: anywhere; }
+.gsf-link { display: inline-flex; align-items: center; gap: var(--size-2-1); color: var(--text-accent); text-decoration: none; cursor: pointer; min-width: 0; overflow-wrap: anywhere; }
+.gsf-link:hover { text-decoration: underline; color: var(--text-accent-hover); }
+.gsf-link:focus-visible, .gsf-link-off:focus-visible { outline: 2px solid var(--interactive-accent); outline-offset: 2px; border-radius: var(--radius-s); }
+.gsf-link-icon { display: inline-flex; width: 1em; height: 1em; flex: none; opacity: 0.7; }
+.gsf-link-icon svg { width: 100%; height: 100%; }
+.gsf-link-off { color: var(--text-normal); cursor: help; text-decoration: underline dotted var(--text-faint); }
 .gsf-warn-text { color: var(--text-warning, var(--color-orange)); }
 
 .gsf-card { padding: var(--size-4-2) var(--size-4-3); border: 1px solid var(--background-modifier-border); border-radius: var(--radius-m); background: var(--background-secondary); }

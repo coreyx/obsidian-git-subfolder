@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { branchUrlFor, commitUrlFor, parseRemote, pullUrlFor, remoteUrlFor, type ParsedRemote } from "../src/core/remoteLinks";
+import { branchUrlFor, commitUrlFor, hostOfRemote, parseRemote, pullUrlFor, remoteBranchOf, remoteUrlFor, siteName, type ParsedRemote } from "../src/core/remoteLinks";
 
 const forge = { customHosts: [{ host: "git.example.com", kind: "forgejo" as const }] };
 const none = { customHosts: [] };
@@ -108,5 +108,30 @@ describe("building links", () => {
     for (const url of [remoteUrlFor(r), branchUrlFor(r, "main"), commitUrlFor(r, "abcdef1"), pullUrlFor(r, 3)]) {
       expect(url).toMatch(/^https:\/\//);
     }
+  });
+});
+
+describe("helpers for the view (TASK-12)", () => {
+  it("finds the host of any https or ssh remote, known or not", () => {
+    expect(hostOfRemote("git@git.example.com:me/notes.git")).toBe("git.example.com");
+    expect(hostOfRemote("https://alice:tok@Forge.Example.org:3000/me/notes.git")).toBe("forge.example.org");
+    expect(hostOfRemote("ssh://git@git.example.com:2222/me/notes.git")).toBe("git.example.com");
+    expect(hostOfRemote("/home/someone/repo.git")).toBeUndefined();
+    expect(hostOfRemote("C:\\repos\\x")).toBeUndefined();
+    expect(hostOfRemote("http://git.example.com/a/b.git")).toBeUndefined();
+  });
+
+  it("names well-known sites and shows any other server by its host", () => {
+    expect(siteName({ host: "github.com" })).toBe("GitHub");
+    expect(siteName({ host: "codeberg.org" })).toBe("Codeberg");
+    expect(siteName({ host: "git.example.com" })).toBe("git.example.com");
+  });
+
+  it("works out the branch on the remote from the upstream", () => {
+    expect(remoteBranchOf("origin/main", "origin")).toBe("main");
+    expect(remoteBranchOf("origin/feature/x", "origin")).toBe("feature/x");
+    expect(remoteBranchOf("other/main", "origin")).toBeUndefined();
+    expect(remoteBranchOf(undefined, "origin")).toBeUndefined();
+    expect(remoteBranchOf("origin/", "origin")).toBeUndefined();
   });
 });

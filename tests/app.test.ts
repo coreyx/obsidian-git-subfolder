@@ -65,6 +65,29 @@ describe("existing submodules", () => {
   });
 });
 
+describe("adding a server from the view (TASK-12)", () => {
+  it("lists the host, saves, and gives the folder links", async () => {
+    const { c, settings } = await core();
+    let saved = 0;
+    (c.host as { save: () => Promise<void> }).save = async () => { saved++; };
+    expect(await c.addHost("Git.Example.com", "forgejo")).toBeUndefined();
+    expect(settings.customHosts).toEqual([{ host: "git.example.com", kind: "forgejo" }]);
+    expect(saved).toBe(1);
+  });
+
+  it("refuses a built-in host, a duplicate and a bad name, with a reason, and saves nothing", async () => {
+    const { c, settings } = await core();
+    let saved = 0;
+    (c.host as { save: () => Promise<void> }).save = async () => { saved++; };
+    expect(await c.addHost("github.com", "github")).toMatch(/built in/);
+    expect(await c.addHost("not a host", "github")).toMatch(/server's name/);
+    await c.addHost("git.example.com", "forgejo");
+    expect(await c.addHost("git.example.com", "gitlab")).toMatch(/already in the list/);
+    expect(settings.customHosts).toHaveLength(1);
+    expect(saved).toBe(1);
+  });
+});
+
 describe("diagnostics (11.4)", () => {
   it("lists versions, modes and vault-relative paths, with no absolute path and no credentials", async () => {
     const { c, vault, settings } = await core();

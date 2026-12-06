@@ -1,4 +1,4 @@
-import { resolveHost } from "./hosts";
+import { normalizeHostName, resolveHost } from "./hosts";
 import type { HostKind, PluginSettings } from "../settings";
 
 /**
@@ -84,6 +84,29 @@ export function parseRemote(url: string, settings: Pick<PluginSettings, "customH
   if (host.kind === "gitlab" ? segments.length < 2 : segments.length !== 2) return undefined;
 
   return { kind: host.kind, host: host.host, path: segments.join("/"), webBase, tokenSecretId: host.tokenSecretId };
+}
+
+/**
+ * The host name in a remote address, whether or not the plugin knows the server.
+ * Used to offer adding an unlisted server.
+ * @returns the lowercase host name, or `undefined` for a local path or an address that is not `https` or `ssh`.
+ */
+export function hostOfRemote(url: string): string | undefined {
+  const split = splitAddress(url);
+  return split ? normalizeHostName(split.host) : undefined;
+}
+
+/** The name to show for a server: a well-known site by its name, any other server by its host name. */
+export function siteName(r: Pick<ParsedRemote, "host">): string {
+  const known: Record<string, string> = { "github.com": "GitHub", "gitlab.com": "GitLab", "bitbucket.org": "Bitbucket", "codeberg.org": "Codeberg" };
+  return known[r.host] ?? r.host;
+}
+
+/** The branch on the remote that a local branch tracks: `origin/main` on remote `origin` is `main`. */
+export function remoteBranchOf(upstream: string | undefined, remoteName: string | undefined): string | undefined {
+  if (!upstream) return undefined;
+  if (remoteName && upstream.startsWith(`${remoteName}/`)) return upstream.slice(remoteName.length + 1) || undefined;
+  return undefined;
 }
 
 /** Encodes a branch name one segment at a time, so `feature/x` keeps its slash and odd characters are escaped. */

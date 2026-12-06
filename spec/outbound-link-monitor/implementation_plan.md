@@ -29,11 +29,11 @@ An optional monitor that warns when a note inside a managed folder links to some
 ### Interface
 
 #### [MODIFY] `src/ui/links.ts`, `src/ui/view.ts`, `src/settings.ts`, `src/ui/settingsTab.ts`, `src/main.ts`
-- [ ] **TASK-2:** A setting "Warn about links that leave a managed folder" (off by default) and a per-folder "ignore" list. When on, the monitor listens to Obsidian's metadata `changed` event for notes inside a managed folder, waits briefly after the last change, and finds outbound links with `findOutbound`. It shows one notice per note, only when the set of outbound links changes, and never while the setting is off. All listeners are removed when the setting is turned off or the plugin unloads.
-- [ ] **TASK-3:** An "Outbound links" section in the view for the selected folder (only when the setting is on and there is something to show): a list by note, each entry opening the note at the link, with a "Don't warn for this folder" action. Wording explains why in plain terms ("Others who get this repository will not have this file.").
+- [x] **TASK-2:** A setting "Warn about links that leave a managed folder" (off by default) and a per-folder "ignore" list. When on, the monitor listens to Obsidian's metadata `changed` event for notes inside a managed folder, waits briefly after the last change, and finds outbound links with `findOutbound`. It shows one notice per note, only when the set of outbound links changes, and never while the setting is off. All listeners are removed when the setting is turned off or the plugin unloads.
+- [x] **TASK-3:** An "Outbound links" section in the view for the selected folder (only when the setting is on and there is something to show): a list by note, each entry opening the note at the link, with a "Don't warn for this folder" action. Wording explains why in plain terms ("Others who get this repository will not have this file.").
 
 #### [MODIFY] `README.md`, `CHANGELOG.md`
-- [ ] **TASK-4:** Document the setting and what it does and does not check; CHANGELOG entry.
+- [x] **TASK-4:** Document the setting and what it does and does not check; CHANGELOG entry.
 
 ## Verification Plan
 

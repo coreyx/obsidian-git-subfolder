@@ -37,6 +37,8 @@ export interface ManagedFolder {
   mode: FolderMode;
   subtree?: SubtreeRecord;
   exclude?: ExcludeRecord;
+  /** The user asked not to be warned about links that leave this folder. */
+  ignoreOutbound?: boolean;
 }
 
 /** The kind of Git host a remote lives on, which decides its web addresses and how pull requests are read. */
@@ -98,6 +100,8 @@ export interface PluginSettings {
   checkLinksAfterPull: boolean;
   /** Offer to fix, and fix, links inside the managed folder as well as outside it. */
   fixLinksInFolder: boolean;
+  /** Warn when a note in a managed folder links to a file outside it. */
+  warnOutboundLinks: boolean;
   /** Fix broken links automatically after a pull (only when Obsidian's own link updating is on). */
   fixLinksAutomatically: boolean;
   /** Servers beyond the built-in hosts. */
@@ -129,6 +133,7 @@ export const DEFAULT_SETTINGS: PluginSettings = {
   terminalPath: "",
   checkLinksAfterPull: true,
   fixLinksInFolder: false,
+  warnOutboundLinks: false,
   fixLinksAutomatically: false,
   customHosts: [],
   folders: [],
@@ -157,6 +162,7 @@ function normalizeFolder(raw: unknown): ManagedFolder | null {
   if (isObject(raw.exclude) && typeof raw.exclude.line === "string") {
     folder.exclude = { file: raw.exclude.file === "gitignore" ? "gitignore" : "info-exclude", line: raw.exclude.line };
   }
+  if (raw.ignoreOutbound === true) folder.ignoreOutbound = true;
   return folder;
 }
 
@@ -233,6 +239,7 @@ export function normalizeSettings(raw: unknown): PluginSettings {
     terminalPath: pick(raw.terminalPath, d.terminalPath, str),
     checkLinksAfterPull: pick(raw.checkLinksAfterPull, d.checkLinksAfterPull, bool),
     fixLinksInFolder: pick(raw.fixLinksInFolder, d.fixLinksInFolder, bool),
+    warnOutboundLinks: pick(raw.warnOutboundLinks, d.warnOutboundLinks, bool),
     fixLinksAutomatically: pick(raw.fixLinksAutomatically, d.fixLinksAutomatically, bool),
     customHosts,
     ...(lastLinkFix ? { lastLinkFix } : {}),

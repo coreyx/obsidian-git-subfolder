@@ -53,6 +53,8 @@ export class GitSubfolderSettingTab extends PluginSettingTab {
       .addToggle((t) => t.setValue(s.fixLinksInFolder).onChange(async (v) => { s.fixLinksInFolder = v; await save(); }));
     new Setting(el).setName("Fix links automatically after a pull").setDesc("Only when Obsidian's “Automatically update internal links” is on. Off by default; otherwise you get a preview first.")
       .addToggle((t) => t.setValue(s.fixLinksAutomatically).onChange(async (v) => { s.fixLinksAutomatically = v; await save(); }));
+    new Setting(el).setName("Warn about links that leave a managed folder").setDesc("When a note inside a managed folder links to a file outside it, show a notice and list it in the view. Others who get the repository will not have that file. Read-only. Off by default.")
+      .addToggle((t) => t.setValue(s.warnOutboundLinks).onChange(async (v) => { s.warnOutboundLinks = v; await save(); this.plugin.core.store.notify(); }));
     new Setting(el).setName("Show a status-bar item").setDesc("Shows the active folder’s state. Click it to sync.")
       .addToggle((t) => t.setValue(s.statusBar).onChange(async (v) => { s.statusBar = v; await save(); }));
 

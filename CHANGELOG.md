@@ -5,6 +5,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 ## [Unreleased]
 
 ### Added
+- Optional (off by default) warning when a note inside a managed folder links to a file outside it, since others who get the repository will not have that file: a notice per note when its set of outside links changes, a list in the view, and a per-folder "Don't warn for this folder".
 - After a pull that moves or renames files, a read-only "Links need attention" check lists links that stopped working, links that now point at a different note, and links to removed files, for wikilinks and Markdown links. Canvas files that mention moved files are listed.
 - "Fix links…" previews and repairs those links in the vault's own notes (the managed folder's notes too if you choose), keeping each link's style and your link format, with "Undo last link fix". Optional automatic repair is off by default, and nothing is edited when Obsidian's "Automatically update internal links" is off.
 

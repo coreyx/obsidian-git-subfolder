@@ -88,6 +88,15 @@ describe("settings with servers", () => {
     expect(normalizeSettings(undefined).lastLinkFix).toBeUndefined();
   });
 
+  it("leave outbound-link warnings off, and remember a folder the user silenced", () => {
+    expect(normalizeSettings(undefined).warnOutboundLinks).toBe(false);
+    expect(normalizeSettings({ warnOutboundLinks: "yes" }).warnOutboundLinks).toBe(false);
+    const s = normalizeSettings({ warnOutboundLinks: true, folders: [{ id: "a", path: "Agent", mode: "independent", ignoreOutbound: true }, { id: "b", path: "B", mode: "independent", ignoreOutbound: "x" }] });
+    expect(s.warnOutboundLinks).toBe(true);
+    expect(s.folders[0]?.ignoreOutbound).toBe(true);
+    expect(s.folders[1]?.ignoreOutbound).toBeUndefined();
+  });
+
   it("keep the terminal program empty by default, and ignore a value that is not text", () => {
     expect(normalizeSettings(undefined).terminalPath).toBe("");
     expect(normalizeSettings({ terminalPath: "wezterm" }).terminalPath).toBe("wezterm");

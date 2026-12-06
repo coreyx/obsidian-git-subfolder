@@ -41,6 +41,10 @@ Obsidian rewrites links when you move or rename a note inside the app, but not w
 
 **Fix links…** shows every change as old text and new text, with a checkbox for each, before anything is written. A repaired link keeps its style (wikilink or Markdown, alias, heading, embed) and follows your vault's link format. It only appears when Obsidian's *Automatically update internal links* is on; switch that off and the plugin never edits your links. By default only notes outside the managed folder are fixed; *Fix links in the folder too* adds the folder's own notes, which leaves uncommitted changes. *Fix links automatically after a pull* is off by default. **Undo last link fix** restores the last repair. Renames Git does not report, such as a moved note that was also heavily edited, are reported but not repaired.
 
+## Links that leave a shared folder
+
+If you share a managed folder (with a teammate, an AI agent or another machine), a link from a note inside it to a file outside it will break for them, because they do not have that file. Turn on **Warn about links that leave a managed folder** (off by default) and the plugin shows a short notice when you edit such a note, once until the set of outside links changes, and lists them under **Links that leave this folder** in the view, each opening its note at the link. This covers wikilinks, Markdown links, embeds and attachments, in any link format. Links to files inside the folder, web addresses and links that do not resolve are not reported. **Don't warn for this folder** silences one folder. The check only reads; it never edits a note.
+
 ## Setting up and finishing a folder
 
 Submodules your vault already has are found when the plugin loads, and one click adds them. For an existing subtree, choose **Already set up in my vault** in the wizard and enter its remote and branch.

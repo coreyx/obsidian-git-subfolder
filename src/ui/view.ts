@@ -14,6 +14,7 @@ import { badge, banner, button, changeLabel, changeLetter, disabledLink, externa
 import { confirmDialog } from "./confirm";
 import { LinkFixModal } from "./linkFix";
 import type { LinkWatcher } from "./links";
+import type { OutboundMonitor } from "./outbound";
 
 /** Identifier Obsidian uses for the view. */
 export const VIEW_TYPE = "git-subfolder-view";
@@ -32,7 +33,7 @@ export class GitSubfolderView extends ItemView {
   private frame = 0;
 
   /** @param leaf Workspace leaf. @param core Git services. @param actions User actions. */
-  constructor(leaf: WorkspaceLeaf, private readonly core: Core, private readonly actions: Actions, private readonly links: LinkWatcher) {
+  constructor(leaf: WorkspaceLeaf, private readonly core: Core, private readonly actions: Actions, private readonly links: LinkWatcher, private readonly outbound: OutboundMonitor) {
     super(leaf);
   }
 
@@ -204,6 +205,7 @@ export class GitSubfolderView extends ItemView {
       banner(area, "error", `Merge conflicts in ${st.conflicts.length} file(s): ${st.conflicts.map((c) => c.path).join(", ")}. Resolve them in your editor, then stage and commit, or abort the merge.`, [{ text: "Abort merge", icon: "undo", onClick: () => this.abortMerge(snap) }]);
     }
     this.renderLinkReport(el, snap);
+    this.renderOutbound(el, snap);
     if (st) this.renderBranchLine(el, snap);
     this.renderRemoteLine(el, snap);
     this.renderLatestCommits(el, snap);
@@ -321,6 +323,24 @@ export class GitSubfolderView extends ItemView {
       }
     }
     if (view.at) card.createEl("p", { cls: "gsf-dim gsf-prs-when", text: `Checked ${relativeTime(Math.floor(view.at / 1000))}.` });
+  }
+
+  /** Links from this folder's notes to files outside it, when the warning is on. */
+  private renderOutbound(el: HTMLElement, snap: FolderSnapshot): void {
+    const links = this.outbound.list(snap.folder);
+    if (links.length === 0) return;
+    const card = el.createDiv({ cls: "gsf-card gsf-links" });
+    const head = card.createDiv({ cls: "gsf-prs-head" });
+    head.createEl("h4", { text: "Links that leave this folder" });
+    button(head, { icon: "bell-off", label: "Don't warn for this folder", onClick: () => this.outbound.ignoreFolder(snap.folder) });
+    card.createEl("p", { text: "Others who get this repository will not have these files, so the links will break for them." });
+    const list = card.createEl("ul", { cls: "gsf-pr-list" });
+    for (const l of links.slice(0, 40)) {
+      const li = list.createEl("li", { cls: "gsf-pr" });
+      button(li, { text: `${l.source}: ${l.original}`, cls: "gsf-file-btn", label: `Open ${l.source} at this link`, onClick: () => this.links.openAt(l.source, l.start) });
+      li.createDiv({ cls: "gsf-pr-meta gsf-dim", text: `points at ${l.target}` });
+    }
+    if (links.length > 40) card.createEl("p", { cls: "gsf-dim", text: `And ${links.length - 40} more.` });
   }
 
   /** After a pull that moved files: links that stopped working or now point at another note. Read-only. */

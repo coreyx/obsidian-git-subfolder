@@ -3,6 +3,7 @@ import { Core } from "./app";
 import { DEFAULT_SETTINGS, normalizeSettings, type PluginSettings } from "./settings";
 import { Actions, type Openers } from "./ui/actions";
 import { LinkWatcher } from "./ui/links";
+import { OutboundMonitor } from "./ui/outbound";
 import { FolderPicker } from "./ui/folderPicker";
 import { GitSubfolderSettingTab } from "./ui/settingsTab";
 import { statusBarText } from "./ui/statusBar";
@@ -20,6 +21,7 @@ export default class GitSubfolderPlugin extends Plugin implements Openers {
   core!: Core;
   actions!: Actions;
   links!: LinkWatcher;
+  outbound!: OutboundMonitor;
   private statusEl: HTMLElement | null = null;
 
   /** Called by Obsidian when the plugin is enabled. */
@@ -47,8 +49,10 @@ export default class GitSubfolderPlugin extends Plugin implements Openers {
     this.links = new LinkWatcher(this.app, this.core);
     this.core.store.pullHooks = this.links.hooks();
     this.core.linkCounts = () => this.links.counts();
+    this.outbound = new OutboundMonitor(this.app, this.core, this.links);
+    this.registerEvent(this.app.metadataCache.on("changed", (file) => this.outbound.onChanged(file)));
 
-    this.registerView(VIEW_TYPE, (leaf) => new GitSubfolderView(leaf, this.core, this.actions, this.links));
+    this.registerView(VIEW_TYPE, (leaf) => new GitSubfolderView(leaf, this.core, this.actions, this.links, this.outbound));
     this.addSettingTab(new GitSubfolderSettingTab(this.app, this));
     this.registerRibbon();
     this.registerCommands();
@@ -67,6 +71,7 @@ export default class GitSubfolderPlugin extends Plugin implements Openers {
 
   /** Called by Obsidian when the plugin is disabled; must release everything it started. */
   override onunload(): void {
+    this.outbound?.dispose();
     this.core?.dispose();
     this.app.workspace.detachLeavesOfType(VIEW_TYPE);
   }

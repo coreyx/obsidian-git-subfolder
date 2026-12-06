@@ -172,25 +172,25 @@ Requirements use the Easy Approach to Requirements Syntax (EARS):
 **User Story**: As a user, I want to undo the setup safely, so that I can stop managing a folder, or convert it to ordinary vault files, without damaging history.
 
 - **8.0.1 (Event-Driven)**: When the user starts teardown on a folder in any mode, the system shall offer two headline outcomes, "Finish and keep the files" and "Finish and remove the folder", plus the secondary choices "Stop managing only" (registry only) and, for submodule or subtree, "Keep files and keep its own repository, excluded from the parent" (becomes independent).
-- **8.0.10 (Event-Driven)**: When the user chooses "Finish and keep the files", the system shall leave the folder in the vault as ordinary files with no nested `.git`, no `.gitmodules` entry, no parent exclusion for it, and no gitlink in the parent index, so that the parent's next whole-repository `git add -A` records the files as plain additions. The system shall make no commit in the parent unless the user ticks an option to do so, and shall say that obsidian-git's next backup will record the files in the vault's history, which includes the agent's work.
-- **8.0.11 (Event-Driven)**: When the user chooses "Finish and remove the folder", the system shall delete the folder from the vault and remove every trace in the parent (submodule entry, index entry, `.git/modules` data, exclusion line, subtree metadata), after offering to archive a copy of the folder and its repository outside the vault, and after a typed confirmation.
 - **8.0.2 (Ubiquitous)**: The system shall run preflight checks and shall warn about unpushed commits, uncommitted changes, and stashes inside the nested repository, and shall offer to push or commit first.
 - **8.0.3 (Ubiquitous)**: The system shall show a plan of every command and file effect before executing, and shall require a typed or explicit confirmation for any option that removes files.
 - **8.0.4 (Event-Driven)**: When finishing a submodule and keeping the files, the system shall deinitialize the submodule, remove its `.gitmodules` entry, remove the pointer from the parent index while leaving the files on disk, and remove the nested `.git` and the matching `.git/modules` data, with the nested repository's own history moved into the offered archive first.
 - **8.0.5 (Event-Driven)**: When finishing a subtree and keeping the files, the system shall leave the files and parent history as they are and remove only the plugin's stored subtree metadata. When finishing an independent folder and keeping the files, the system shall remove the exclusion line and the nested `.git` (after archiving), leaving the files untracked.
-- **8.0.8 (Unwanted Behavior)**: If the folder's repository has unpushed commits or uncommitted changes when finishing, then the system shall offer to commit and push to the remote first, and shall proceed without pushing only after the user confirms they accept losing that history from the vault.
-- **8.0.9 (Ubiquitous)**: The system shall never delete a nested `.git` directory or `.git/modules` data until the archive step has completed or the user has declined it.
 - **8.0.6 (Ubiquitous)**: The system shall create a backup before any step that deletes data, as in 7.0.6.
 - **8.0.7 (Unwanted Behavior)**: If a step fails, then the system shall stop, report the step and the current state, and shall not continue to later destructive steps.
+- **8.0.8 (Unwanted Behavior)**: If the folder's repository has unpushed commits or uncommitted changes when finishing, then the system shall offer to commit and push to the remote first, and shall proceed without pushing only after the user confirms they accept losing that history from the vault.
+- **8.0.9 (Ubiquitous)**: The system shall never delete a nested `.git` directory or `.git/modules` data until the archive step has completed or the user has declined it.
+- **8.0.10 (Event-Driven)**: When the user chooses "Finish and keep the files", the system shall leave the folder in the vault as ordinary files with no nested `.git`, no `.gitmodules` entry, no parent exclusion for it, and no gitlink in the parent index, so that the parent's next whole-repository `git add -A` records the files as plain additions. The system shall make no commit in the parent unless the user ticks an option to do so, and shall say that obsidian-git's next backup will record the files in the vault's history, which includes the agent's work.
+- **8.0.11 (Event-Driven)**: When the user chooses "Finish and remove the folder", the system shall delete the folder from the vault and remove every trace in the parent (submodule entry, index entry, `.git/modules` data, exclusion line, subtree metadata), after offering to archive a copy of the folder and its repository outside the vault, and after a typed confirmation.
 
 #### Acceptance Criteria
 - **8.1**: For each of the three modes, "Finish and keep the files" leaves every working file, no nested `.git`, no `.gitmodules` entry, no exclusion line and no gitlink, and a following `git add -A && git commit` in the parent records the files as ordinary files with no warning.
 - **8.2**: Finishing a subtree and keeping the files leaves the files and parent history untouched.
-- **8.6**: "Finish and remove the folder" in each mode leaves no folder, no index entry, no `.gitmodules` or `.git/modules` remnant, no exclusion line, and a restorable archive when archiving was accepted.
-- **8.7**: Neither finish option creates a parent commit unless the commit option was ticked.
 - **8.3**: Removing a folder with unpushed commits shows a warning and requires explicit confirmation.
 - **8.4**: A backup exists before any delete step.
 - **8.5**: After teardown, `git submodule status` and `git fsck` report no dangling state for that path.
+- **8.6**: "Finish and remove the folder" in each mode leaves no folder, no index entry, no `.gitmodules` or `.git/modules` remnant, no exclusion line, and a restorable archive when archiving was accepted.
+- **8.7**: Neither finish option creates a parent commit unless the commit option was ticked.
 
 ### REQ-9: Parent-repository safety and conflict avoidance
 

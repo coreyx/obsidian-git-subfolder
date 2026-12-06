@@ -44,7 +44,7 @@ A TypeScript plugin skeleton builds, and every Git call goes through one guarded
     3. Use `--no-optional-locks` and `GIT_OPTIONAL_LOCKS=0` for read-only calls.
     4. Test: a present `index.lock` stops an operation untouched; a replayed scenario's command log contains no forbidden command; polling creates no `index.lock`; the global git config is byte-identical before and after.
 
-- [ ] **TASK-5: Fixture harness**
+- [x] **TASK-5: Fixture harness**
   - **Associated Acceptance Criteria**: none (test infrastructure)
   - **Concrete Steps**:
     1. Build `tests/fixtures.ts` that creates, in a temp directory, a parent repo, a nested repo, a local bare remote, a second clone acting as "the agent", and a vault offset case (repo above the vault).

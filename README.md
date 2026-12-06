@@ -14,6 +14,8 @@ Desktop only. It runs the `git` already installed on your computer.
 
 Not sure? Pick Independent.
 
+New here? See the [getting started guide](docs/getting-started.md).
+
 ## Syncing
 
 **Sync** fetches, pulls what is incoming and pushes what is outgoing, in one press. Before you pull, the **Incoming** list shows the remote's new commits and the files they change, with diffs. A pull that ends in conflicts stops before anything is pushed.
@@ -45,6 +47,19 @@ Obsidian rewrites links when you move or rename a note inside the app, but not w
 
 If you share a managed folder (with a teammate, an AI agent or another machine), a link from a note inside it to a file outside it will break for them, because they do not have that file. Turn on **Warn about links that leave a managed folder** (off by default) and the plugin shows a short notice when you edit such a note, once until the set of outside links changes, and lists them under **Links that leave this folder** in the view, each opening its note at the link. This covers wikilinks, Markdown links, embeds and attachments, in any link format. Links to files inside the folder, web addresses and links that do not resolve are not reported. **Don't warn for this folder** silences one folder. The check only reads; it never edits a note.
 
+## Settings at a glance
+
+Under *Settings > Git Subfolder*. The [settings reference](docs/settings.md) has defaults and details.
+
+- **Git:** Git executable.
+- **Syncing:** check for new changes every N minutes (5), notify on new commits (on), pull automatically when safe (off), update the submodule pointer after syncing (off), merge or fast-forward only when pulling.
+- **Working in a folder:** commit message template, confirm before discarding (on), refresh interval, Terminal program, status-bar item (off).
+- **Links in your notes:** check links after a pull (on), fix links in the folder too (off), fix links automatically after a pull (off), warn about links that leave a managed folder (off).
+- **Remote links and pull requests:** show open pull requests (off), GitHub CLI path, self-hosted servers.
+- **Safety and support:** backup folder, copy diagnostics.
+
+More: [Getting started](docs/getting-started.md), [Links and sharing](docs/links.md), [Troubleshooting](docs/troubleshooting.md).
+
 ## Setting up and finishing a folder
 
 Submodules your vault already has are found when the plugin loads, and one click adds them. For an existing subtree, choose **Already set up in my vault** in the wizard and enter its remote and branch.
@@ -72,6 +87,7 @@ Nothing is required of obsidian-git, and this plugin never changes it. If it is 
 - `git subtree pull` requires a completely clean vault repository. If your backup tool has uncommitted changes pending, the plugin says which files and waits for you. Subtree push does not have this limit.
 - Subtree operations need `git subtree`, which a few minimal Git installs lack. Other modes still work.
 - Credentials come from your Git credential helper or SSH agent. The plugin never prompts and never stores them; a subtree remote address containing a password is rejected, and passwords are hidden from logs and diagnostics.
+- Link repair and the outbound warning cover wikilinks and Markdown links in any link format. The repair was tested with Markdown links in the relative format and wikilinks in the shortest format; other combinations follow your vault's settings but have had less testing. Frontmatter links and Canvas files are listed but never repaired, and a rename Git does not detect (a moved note that was also heavily edited) is reported, not repaired.
 - `git subtree push` can be slow on a large history. It shows progress and can be cancelled.
 
 ## Install with BRAT

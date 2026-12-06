@@ -1,4 +1,6 @@
+import { existsSync } from "node:fs";
 import { mkdir, readdir, rm } from "node:fs/promises";
+import { join } from "node:path";
 import { UserError } from "../../git/errors";
 import { ParentGuard } from "../../git/guard";
 import type { FolderMode, SubtreeRecord } from "../../settings";
@@ -6,6 +8,7 @@ import { addLine, excludeFilePath, excludePattern, type ExcludeFile } from "../e
 import { absFromVault, repoRel } from "../paths";
 import type { Plan, PlanContext, PlanStep, PreflightCheck } from "../plan";
 import { NestedRepo } from "../repo";
+import { normalizeSparsePaths, sparsePatterns } from "../sparse";
 import { archiveStep, emptyOrMissing, gitAvailable, noBusyParent, remoteReachable, subtreeAvailable } from "./common";
 
 /** Where the folder's repository comes from. */
@@ -35,6 +38,12 @@ export interface SetupSpec {
   excludeFile?: ExcludeFile;
   /** Submodule: also commit `.gitmodules` and the pointer in the vault repository. */
   commitParent?: boolean;
+  /**
+   * Include only part of the remote repository (Independent mode, from a remote address).
+   * `paths` are folders and files; `partial` skips downloading other files' contents;
+   * `specdevship` adds the SpecDevShip folders.
+   */
+  sparse?: { paths: string[]; partial: boolean; specdevship: boolean };
   /** The folder is already listed in the plugin: update that entry instead of adding one. */
   existingId?: string;
 }
@@ -111,6 +120,58 @@ function gitStep(id: string, title: string, target: PlanStep["target"], cwdOf: (
   };
 }
 
+/** Checks that make a partial folder safe to attempt. */
+function sparsePreflight(spec: SetupSpec, facts: SetupFacts, ctx: PlanContext): PreflightCheck[] {
+  const sparse = spec.sparse!;
+  const block = (id: string, title: string, message: string): PreflightCheck => ({ id, title, blocking: true, run: async () => ({ ok: false, message }) });
+  const checks: PreflightCheck[] = [];
+  if (spec.mode !== "independent" || spec.source !== "url") {
+    checks.push(block("sparse-allowed", "A partial folder is Independent and comes from a remote address", "Including only part of a repository works for an Independent folder cloned from a remote address."));
+  }
+  const m = /^(\d+)\.(\d+)/.exec(ctx.env.git.version ?? "");
+  if (m && (Number(m[1]) < 2 || (Number(m[1]) === 2 && Number(m[2]) < 25))) {
+    checks.push(block("sparse-git", "Git supports sparse checkout", "Including only part of a repository needs Git 2.25 or newer."));
+  }
+  const parsed = normalizeSparsePaths(sparse.paths.join("\n"));
+  if (parsed.problems.length > 0) checks.push(block("sparse-paths", "The folders and files are valid", parsed.problems.join(" ")));
+  if (parsed.paths.length === 0 && !sparse.specdevship) checks.push(block("sparse-some", "At least one folder or file is chosen", "Choose at least one folder or file to include."));
+  if (facts.folderExists && !facts.folderEmpty) checks.push(block("sparse-empty", "The folder is empty or missing", "A partial folder is cloned into a new, empty folder. Choose another folder or empty this one."));
+  return checks;
+}
+
+/** Clones with nothing checked out, chooses what to include, then checks out the branch. */
+function sparseCloneStep(spec: SetupSpec, sparse: NonNullable<SetupSpec["sparse"]>, url: string, abs: string, branch: string): PlanStep {
+  const patterns = sparsePatterns(normalizeSparsePaths(sparse.paths.join("\n")).paths, sparse.specdevship);
+  const named = normalizeSparsePaths(sparse.paths.join("\n")).paths;
+  const cloneArgs = (filter: boolean): string[] => ["clone", "-q", "--no-checkout", ...(filter ? ["--filter=blob:none"] : []), ...(spec.branch ? ["-b", spec.branch] : []), url, abs];
+  return {
+    id: "clone", title: "Clone only the chosen folders and files", target: "nested",
+    commands: [`git clone --no-checkout${sparse.partial ? " --filter=blob:none" : ""} ${url} ${spec.path}`, `git sparse-checkout set --no-cone ${patterns.join(" ")}`, `git checkout ${branch}`],
+    effects: [
+      `Downloads the repository's history, but writes only ${patterns.join(", ")} into the folder.`,
+      ...(sparse.partial ? ["Skips downloading the contents of files outside them when the server allows it."] : []),
+    ],
+    destructive: false,
+    async run(c) {
+      await mkdir(abs, { recursive: true });
+      try {
+        await c.runner.run({ cwd: c.model.vaultAbs, args: cloneArgs(sparse.partial), target: "nested", timeoutMs: null });
+      } catch (e) {
+        if (!sparse.partial) throw e;
+        // The server may not support skipping file contents; a plain clone still works.
+        for (const name of await readdir(abs)) await rm(join(abs, name), { recursive: true, force: true });
+        await c.runner.run({ cwd: c.model.vaultAbs, args: cloneArgs(false), target: "nested", timeoutMs: null });
+      }
+      await c.runner.run({ cwd: abs, args: ["sparse-checkout", "set", "--no-cone", ...patterns], target: "nested" });
+      await c.runner.run({ cwd: abs, args: ["checkout", "-q", branch], target: "nested", timeoutMs: null });
+      const missing = named.filter((p) => !existsSync(join(abs, p)));
+      if (named.length > 0 && missing.length === named.length) {
+        throw new UserError(`None of ${missing.join(", ")} exists in the remote's ${branch} branch, so the folder is empty. Check the names and the branch.`);
+      }
+    },
+  };
+}
+
 /**
  * Builds the setup plan for one mode and source (design D7). The result lists
  * every command and file effect so the wizard can show it before anything runs.
@@ -160,6 +221,7 @@ export function planSetup(spec: SetupSpec, facts: SetupFacts, ctx: PlanContext):
   }
 
   if (spec.source === "adopt") return planAdopt(spec, facts, branch, url);
+  if (spec.sparse) preflight.push(...sparsePreflight(spec, facts, ctx));
 
   const registerStep = (extra: { subtree?: SubtreeRecord } = {}, exclude?: { file: ExcludeFile; line: string }): PlanStep => ({
     id: "register", title: "Add the folder to Git Subfolder", target: "registry", commands: [], effects: ["Lists the folder in the plugin so it appears in the view."], destructive: false,
@@ -177,7 +239,10 @@ export function planSetup(spec: SetupSpec, facts: SetupFacts, ctx: PlanContext):
         preflight.push({ id: "tracked", title: "The vault is not already tracking these files", blocking: true, run: async () => ({ ok: false, message: "The vault repository already tracks files in this folder. Confirm removing them from its index (the files stay on disk), or finish another way." }) });
       }
     }
-    if (spec.source === "url") {
+    if (spec.source === "url" && spec.sparse && url) {
+      steps.push(sparseCloneStep(spec, spec.sparse, url, abs, branch));
+      preflight.push(emptyOrMissing(abs));
+    } else if (spec.source === "url") {
       if (facts.folderExists && !facts.folderEmpty) {
         steps.push(
           gitStep("nested-init", "Create a repository in the folder", "nested", () => abs, ["init", "-q", "-b", branch], ["Creates a hidden .git folder; no files change."]),

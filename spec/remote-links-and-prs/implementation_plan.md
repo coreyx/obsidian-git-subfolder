@@ -55,7 +55,7 @@ None at this time. The one decision with an alternative, the minimum Obsidian ve
 - [x] **TASK-2:** Settings page: a "Self-hosted servers" list to add, edit and remove hosts (host, kind, optional web address), and for a Forgejo host a token picker using Obsidian's `SecretComponent`, which stores only the secret's name. Also the pull request toggle with a plain explanation, and the `gh` path field. Raise `minAppVersion` in `manifest.json` (and `versions.json` on release) to 1.11.4.
 
 #### [NEW] `src/core/remoteLinks.ts`
-- [ ] **TASK-3:** `parseRemote(url, settings)`: recognise `https://`, `ssh://` and `git@host:owner/repo(.git)` forms, including a port, strip any `user:password@`, and resolve the host through `resolveHost`. Returns `{ kind, host, path, webBase }`, or `undefined` for an unlisted host. GitLab group paths with several segments are kept whole.
+- [x] **TASK-3:** `parseRemote(url, settings)`: recognise `https://`, `ssh://` and `git@host:owner/repo(.git)` forms, including a port, strip any `user:password@`, and resolve the host through `resolveHost`. Returns `{ kind, host, path, webBase }`, or `undefined` for an unlisted host. GitLab group paths with several segments are kept whole.
 - [ ] **TASK-4:** `remoteUrlFor`, `branchUrlFor`, `commitUrlFor` and `pullUrlFor` per kind: GitHub `/tree/<branch>`, `/commit/<sha>`; GitLab `/-/tree/`, `/-/commit/`; Bitbucket `/src/<branch>`, `/commits/<sha>`; Forgejo `/src/branch/<branch>`, `/commit/<sha>`, `/pulls/<n>`. Branch names are encoded one segment at a time so `feature/x` keeps its slash. Only `https:` addresses are produced.
 
 ### Reading the data from Git

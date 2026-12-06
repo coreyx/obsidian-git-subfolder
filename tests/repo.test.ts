@@ -213,3 +213,69 @@ describe("NestedRepo tracked remote (TASK-5)", () => {
     expect(JSON.stringify(r)).not.toContain("s3cret");
   });
 });
+
+describe("NestedRepo latest commits (TASK-6)", () => {
+  /** A folder cloned from a remote, so it has an upstream. */
+  function cloned() {
+    sb = new Sandbox();
+    const remote = sb.remote();
+    sb.seeded(remote, "seed", { "a.md": "one\n" });
+    const dir = sb.clone(remote, "agent");
+    git(dir, "config", "user.email", "t@example.com");
+    git(dir, "config", "user.name", "Tester");
+    return { dir, remote, repo: new NestedRepo({ runner: makeRunner(), queue: new RepoQueue(), lockWaitMs: 20 }, dir) };
+  }
+
+  it("reports a pushed commit on both lines", async () => {
+    const { repo } = cloned();
+    const r = await repo.latestCommits();
+    expect(r.local).toMatchObject({ pushed: true });
+    expect(r.remote?.sha).toBe(r.local?.sha);
+    expect(r.local?.shortSha).toBe(r.local?.sha.slice(0, 7));
+    expect(r.local?.shortSha).toHaveLength(7);
+  });
+
+  it("flags an unpushed commit, and shows the remote's older one", async () => {
+    const { dir, repo } = cloned();
+    const before = (await repo.latestCommits()).remote?.sha;
+    write(join(dir, "b.md"), "two\n");
+    git(dir, "add", "-A");
+    git(dir, "commit", "-q", "-m", "local work é");
+    const r = await repo.latestCommits();
+    expect(r.local).toMatchObject({ subject: "local work é", pushed: false });
+    expect(r.remote?.sha).toBe(before);
+    expect(r.local?.sha).not.toBe(r.remote?.sha);
+  });
+
+  it("has no remote line without an upstream, and calls a local-only commit unpushed", async () => {
+    const { repo } = setup();
+    const r = await repo.latestCommits();
+    expect(r.remote).toBeUndefined();
+    expect(r.local).toMatchObject({ subject: "first", pushed: false });
+  });
+
+  it("returns nothing for an empty repository", async () => {
+    sb = new Sandbox();
+    const dir = sb.path("empty");
+    write(join(dir, "x.txt"), "x");
+    git(dir, "init", "-q", "-b", "main");
+    const repo = new NestedRepo({ runner: makeRunner(), queue: new RepoQueue(), lockWaitMs: 20 }, dir);
+    expect(await repo.latestCommits()).toEqual({ remote: undefined });
+  });
+
+  it("sees a commit the remote gained after a fetch, as the remote line", async () => {
+    const { repo, remote } = cloned();
+    const other = sb!.clone(remote, "other");
+    git(other, "config", "user.email", "t@example.com");
+    git(other, "config", "user.name", "Tester");
+    write(join(other, "c.md"), "three\n");
+    git(other, "add", "-A");
+    git(other, "commit", "-q", "-m", "from the agent");
+    git(other, "push", "-q", "origin", "main");
+    expect((await repo.latestCommits()).remote?.subject).not.toBe("from the agent");
+    git(repo.dir, "fetch", "-q");
+    const r = await repo.latestCommits();
+    expect(r.remote?.subject).toBe("from the agent");
+    expect(r.local?.pushed).toBe(true);
+  });
+});

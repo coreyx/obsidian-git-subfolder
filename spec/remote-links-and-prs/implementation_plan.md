@@ -62,7 +62,7 @@ None at this time. The one decision with an alternative, the minimum Obsidian ve
 
 #### [MODIFY] `src/core/repo.ts`
 - [x] **TASK-5:** `trackedRemote()`: the remote name of the current branch's upstream (`branch.<name>.remote`), else `origin`, else the only remote; returns its cleaned URL.
-- [ ] **TASK-6:** `latestCommits()`: the current commit (hash, short hash, subject, author, time, and whether the remote contains it, checked with `merge-base --is-ancestor HEAD @{upstream}`) and the upstream's tip commit (same fields). Either is `undefined` when it does not exist.
+- [x] **TASK-6:** `latestCommits()`: the current commit (hash, short hash, subject, author, time, and whether the remote contains it, checked with `merge-base --is-ancestor HEAD @{upstream}`) and the upstream's tip commit (same fields). Either is `undefined` when it does not exist.
 
 #### [MODIFY] `src/core/store.ts`
 - [ ] **TASK-7:** Add `links` and `latest` to `FolderSnapshot`, filled during `refresh` for independent and submodule folders. For subtree folders, build the links from the stored `SubtreeRecord` and show its `lastRemoteSha`. A failure to read either is shown as nothing, never as an error banner.

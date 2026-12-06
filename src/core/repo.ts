@@ -368,10 +368,49 @@ export class NestedRepo {
     return url ? { name, url: redact(url) } : undefined;
   }
 
+  /**
+   * The folder's current commit and the remote's latest commit on the tracked
+   * branch. The remote side is what the last fetch saw, not a live answer.
+   * `pushed` says whether any of the tracked remote's branches contains the
+   * current commit, which is when its page exists on the server.
+   */
+  async latestCommits(): Promise<LatestCommits> {
+    const line = (out: string): CommitLine | undefined => {
+      const c = parseLog(out)[0];
+      return c ? { ...c, shortSha: c.sha.slice(0, 7) } : undefined;
+    };
+    const head = await this.read(["log", "-1", `--format=${LOG_FORMAT}`, "HEAD"], { allowFailure: true });
+    const local = head.code === 0 ? line(head.stdout) : undefined;
+    const upstream = await this.read(["log", "-1", `--format=${LOG_FORMAT}`, "@{upstream}"], { allowFailure: true });
+    const remote = upstream.code === 0 ? line(upstream.stdout) : undefined;
+    if (!local) return { remote };
+    const tracked = await this.trackedRemote();
+    let pushed = false;
+    if (tracked) {
+      const contains = await this.read(["branch", "-r", "--contains", local.sha, "--list", `${tracked.name}/*`], { allowFailure: true });
+      pushed = contains.code === 0 && contains.stdout.trim().length > 0;
+    }
+    return { local: { ...local, pushed }, remote };
+  }
+
   /** Adds a remote. The URL must not contain credentials. */
   async addRemote(name: string, url: string): Promise<void> {
     await this.write(["remote", "add", name, url]);
   }
+}
+
+/** A commit as shown in the view. */
+export interface CommitLine extends CommitSummary {
+  /** The first seven characters of `sha`. */
+  shortSha: string;
+}
+
+/** The two commits the view shows: what this folder has, and what the remote has. */
+export interface LatestCommits {
+  /** The folder's current commit. */
+  local?: CommitLine & { pushed: boolean };
+  /** The remote's latest commit on the tracked branch, as of the last fetch. */
+  remote?: CommitLine;
 }
 
 /** Outcome of a pull. */

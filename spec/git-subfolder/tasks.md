@@ -154,7 +154,7 @@ The plans for every mode, source and outcome exist, run through one executor, an
     2. Ensure independent setup makes no parent commit and removes a tracked folder from the parent index only after confirmation, leaving files on disk.
     3. Test all nine combinations on fixtures, that no file is lost, that `git status` agrees with the plan, that a no-parent vault works after initialization, and that an obsidian-git style parent commit afterwards excludes an independent folder.
 
-- [ ] **TASK-18: Finish planners**
+- [x] **TASK-18: Finish planners**
   - **Associated Acceptance Criteria**: `8.1`, `8.2`, `8.3`, `8.5`, `8.6`, `8.7`
   - **Concrete Steps**:
     1. Implement `plans/finish.ts` for each mode and outcome in design D9, including the unpushed, uncommitted and stash warnings and the typed confirmation for removal.

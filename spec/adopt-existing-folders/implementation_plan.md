@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 ---
 
 # Adopt existing submodules and subtrees

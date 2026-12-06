@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 ---
 
 # Warn about links that leave a shared folder
@@ -24,7 +24,7 @@ An optional monitor that warns when a note inside a managed folder links to some
 ### Core
 
 #### [NEW] `src/core/outbound.ts`
-- [ ] **TASK-1:** `findOutbound(refs, folderPath)` takes the links of a note (from the same link data the link report uses) and returns those whose resolved target is outside the folder, with the note, the link text and the outside path. A note is only checked if it is inside the folder. Tests in `tests/outbound.test.ts` cover wikilinks and Markdown links, embeds, attachments, links inside the folder, web addresses, unresolved links, a folder whose name is a prefix of another (`Agent` and `Agent2`), and a subtree.
+- [x] **TASK-1:** `findOutbound(refs, folderPath)` takes the links of a note (from the same link data the link report uses) and returns those whose resolved target is outside the folder, with the note, the link text and the outside path. A note is only checked if it is inside the folder. Tests in `tests/outbound.test.ts` cover wikilinks and Markdown links, embeds, attachments, links inside the folder, web addresses, unresolved links, a folder whose name is a prefix of another (`Agent` and `Agent2`), and a subtree.
 
 ### Interface
 

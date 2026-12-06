@@ -9,6 +9,9 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 - Optional list of open pull requests (off by default): GitHub through the GitHub CLI, Forgejo through its API with a token kept in Obsidian's secret storage.
 - A button to add an unlisted server from the view.
 
+### Fixed
+- A file Git lists as modified when its content is identical to the last commit (a stale index, seen with line-ending conversion on Windows) no longer shows in the Changes list.
+
 ### Changed
 - Requires Obsidian 1.11.4 or later, for secret storage.
 - The subtree card shows the remote address with any credentials removed.

@@ -23,16 +23,16 @@ None at this time.
 ### Core
 
 #### [MODIFY] `src/core/repo.ts`
-- [ ] **TASK-1:** In `NestedRepo.status()`, after parsing, run one read-only `git diff --name-only -z` and drop every unstaged, tracked, ordinary (not renamed, not conflicted, not a submodule) entry whose path is not in its output. Entries that are also staged keep their staged side. If the extra call fails, show the unfiltered list rather than hiding anything. Document why in the code.
-- [ ] **TASK-2:** Make `ahead`/clean-state logic and the change count use the filtered list, so a folder with only phantom entries shows as clean.
+- [x] **TASK-1:** In `NestedRepo.status()`, after parsing, run one read-only `git diff --name-only -z` and drop every unstaged, tracked, ordinary (not renamed, not conflicted, not a submodule) entry whose path is not in its output. Entries that are also staged keep their staged side. If the extra call fails, show the unfiltered list rather than hiding anything. Document why in the code.
+- [x] **TASK-2:** Make `ahead`/clean-state logic and the change count use the filtered list, so a folder with only phantom entries shows as clean.
 
 #### [NEW] `tests/phantom.test.ts`
-- [ ] **TASK-3:** With real temporary repositories, reproduce the state (commit an LF file, rewrite it with identical content and a different cached size or timestamp, with `core.autocrlf=true`), and check that it is hidden; a real edit, a staged change, a deleted file, an untracked file and a conflict are still listed; and a failing `git diff` leaves the list unchanged.
+- [x] **TASK-3:** With real temporary repositories, reproduce the state (commit an LF file, rewrite it with identical content and a different cached size or timestamp, with `core.autocrlf=true`), and check that it is hidden; a real edit, a staged change, a deleted file, an untracked file and a conflict are still listed; and a failing `git diff` leaves the list unchanged.
 
 ### Docs
 
 #### [MODIFY] `CHANGELOG.md`
-- [ ] **TASK-4:** Add an entry under Unreleased.
+- [x] **TASK-4:** Add an entry under Unreleased.
 
 ## Verification Plan
 

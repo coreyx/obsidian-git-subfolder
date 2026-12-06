@@ -46,6 +46,28 @@ export function groupStatus(changes: readonly StatusChange[]): Pick<RepoStatus, 
   return out;
 }
 
+/**
+ * Removes "modified in the working tree" entries that have no change at all.
+ * Git can keep listing a file as modified while its content equals the index,
+ * for example when a line-ending conversion left a stale size in the index, and
+ * it cannot always clear that itself. `git diff` is the arbiter: it compares
+ * content, so a file it does not list is not really changed.
+ *
+ * Only plain tracked entries are touched; renames, conflicts, submodules and
+ * untracked files pass through. An entry that is also staged keeps its staged side.
+ * @param changes Parsed porcelain entries.
+ * @param realPaths Paths `git diff` lists as changed.
+ */
+export function dropPhantomChanges(changes: readonly StatusChange[], realPaths: ReadonlySet<string>): StatusChange[] {
+  const out: StatusChange[] = [];
+  for (const c of changes) {
+    const phantom = c.kind === "ordinary" && !c.isSubmodule && c.worktree !== "." && !realPaths.has(c.path);
+    if (!phantom) out.push(c);
+    else if (c.index !== ".") out.push({ ...c, worktree: "." });
+  }
+  return out;
+}
+
 /** Shared services every repository object needs. */
 export interface RepoDeps {
   runner: GitRunner;
@@ -104,7 +126,17 @@ export class NestedRepo {
   async status(signal?: AbortSignal): Promise<RepoStatus> {
     const { stdout } = await this.read(["status", "--porcelain=v2", "--branch", "-z", "--untracked-files=all"], { signal });
     const parsed = parseStatusV2(stdout);
-    return { branch: parsed.branch, hasCommits: parsed.branch.oid !== undefined, ...groupStatus(parsed.changes) };
+    let changes = parsed.changes;
+    // Only worth a second look when something claims to be modified in the working tree.
+    if (changes.some((c) => c.kind === "ordinary" && !c.isSubmodule && c.worktree !== ".")) {
+      try {
+        const diff = await this.read(["diff", "--name-only", "-z"], { signal });
+        changes = dropPhantomChanges(changes, new Set(diff.stdout.split("\0").filter(Boolean)));
+      } catch {
+        // If the check fails, show what git said rather than hide a real change.
+      }
+    }
+    return { branch: parsed.branch, hasCommits: parsed.branch.oid !== undefined, ...groupStatus(changes) };
   }
 
   /** Stages the given files, relative to this repository. */

@@ -187,7 +187,7 @@ Everything above is reachable from a clear, accessible interface with the entry 
     2. Define "active folder" (folder of the open note, else last selected).
     3. On unload abort running operations, clear timers and event refs, and detach views.
 
-- [ ] **TASK-22: Setup and finish wizards**
+- [x] **TASK-22: Setup and finish wizards**
   - **Associated Acceptance Criteria**: `7.1`, `7.5`, `8.3`
   - **Concrete Steps**:
     1. Implement `ui/wizard.ts` and `ui/planView.ts`: one question per step, Back and Next, the three goals with tradeoffs, source choice, preflight results, and the plan screen with an expandable Commands block per step.

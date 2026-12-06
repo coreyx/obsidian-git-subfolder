@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 ---
 
 # Find and fix links that a pull breaks
@@ -29,7 +29,7 @@ None at this time. Tasks 1 to 5 (the report) can be approved and built before ta
 ### Core (no Obsidian imports, unit-tested)
 
 #### [NEW] `src/core/renames.ts`
-- [ ] **TASK-1:** `parseNameStatus(output)` parses `git diff -M --name-status -z` into renames (old path, new path, similarity), deletions and additions, handling spaces, non-ASCII names and a folder move reported as many renames. `toVaultPath(repoPath, ctx)` maps a repository path to a vault path for a folder with its own repository and for a subtree (repository root offset), refusing anything outside the folder. Tests in `tests/renames.test.ts`.
+- [/] **TASK-1:** `parseNameStatus(output)` parses `git diff -M --name-status -z` into renames (old path, new path, similarity), deletions and additions, handling spaces, non-ASCII names and a folder move reported as many renames. `toVaultPath(repoPath, ctx)` maps a repository path to a vault path for a folder with its own repository and for a subtree (repository root offset), refusing anything outside the folder. Tests in `tests/renames.test.ts`.
 - [ ] **TASK-2:** `NestedRepo.renamedBetween(before, after)` runs the diff read-only, and the store remembers the commit before each sync so the range is known afterwards. Tests with real temporary repositories: a move, a rename in place, a move with an edit, a folder move, a case-only rename.
 
 #### [NEW] `src/core/linkReport.ts`

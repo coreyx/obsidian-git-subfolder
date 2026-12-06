@@ -1,5 +1,10 @@
-import { Notice, PluginSettingTab, Setting, type App } from "obsidian";
+import { Notice, PluginSettingTab, SecretComponent, Setting, type App } from "obsidian";
+import { normalizeHostName, normalizeWebUrl, validateHostEntry } from "../core/hosts";
+import type { HostKind } from "../settings";
 import type GitSubfolderPlugin from "../main";
+
+/** Names shown for each kind of server. */
+const KIND_NAMES: Record<HostKind, string> = { github: "GitHub", gitlab: "GitLab", bitbucket: "Bitbucket", forgejo: "Forgejo" };
 
 /**
  * Every setting from the requirements. Each change is saved immediately and
@@ -43,6 +48,8 @@ export class GitSubfolderSettingTab extends PluginSettingTab {
     new Setting(el).setName("Show a status-bar item").setDesc("Shows the active folder’s state. Click it to sync.")
       .addToggle((t) => t.setValue(s.statusBar).onChange(async (v) => { s.statusBar = v; await save(); }));
 
+    this.renderRemoteSettings(el);
+
     new Setting(el).setName("Safety").setHeading();
     new Setting(el).setName("Backup folder").setDesc("Where copies are saved before anything is deleted. Must be outside your vault. Empty uses a folder in your home directory.")
       .addText((t) => t.setPlaceholder("Default").setValue(s.backupDir).onChange(async (v) => { s.backupDir = v.trim(); await save(); }));
@@ -50,5 +57,51 @@ export class GitSubfolderSettingTab extends PluginSettingTab {
     new Setting(el).setName("Support").setHeading();
     new Setting(el).setName("Copy diagnostics").setDesc("Versions, modes and vault-relative paths. No absolute paths or credentials.")
       .addButton((b) => b.setButtonText("Copy").onClick(async () => { await navigator.clipboard.writeText(this.plugin.core.diagnostics()); new Notice("Diagnostics copied."); }));
+  }
+  /** Pull requests and the list of servers the plugin builds links for. */
+  private renderRemoteSettings(el: HTMLElement): void {
+    const s = this.plugin.prefs;
+    const save = (): Promise<void> => this.plugin.saveSettings();
+
+    new Setting(el).setName("Remote links and pull requests").setHeading();
+    new Setting(el).setName("Show open pull requests")
+      .setDesc("Lists open pull requests for the selected folder. This makes network calls: GitHub folders use the GitHub CLI and your gh login, and Forgejo folders call that server with the token you choose below. Off by default.")
+      .addToggle((t) => t.setValue(s.showPullRequests).onChange(async (v) => { s.showPullRequests = v; await save(); }));
+    new Setting(el).setName("GitHub CLI")
+      .setDesc("Leave empty to find gh automatically. Set a full path if it is installed somewhere unusual.")
+      .addText((t) => t.setPlaceholder("gh").setValue(s.ghPath).onChange(async (v) => { s.ghPath = v.trim(); await save(); }));
+
+    new Setting(el).setName("Self-hosted servers").setDesc("GitHub, GitLab, Bitbucket and Codeberg are built in. Add your own server so its remotes get links. A server not listed here gets no links.").setHeading();
+    for (const h of s.customHosts) {
+      const row = new Setting(el).setName(h.host).setDesc(`${KIND_NAMES[h.kind]}${h.webUrl ? ` at ${h.webUrl}` : ""}`);
+      if (h.kind === "forgejo") {
+        // The picker stores only the secret's name. The token itself stays in Obsidian's secret storage.
+        row.addComponent((container) => new SecretComponent(this.app, container).setValue(h.tokenSecretId ?? "").onChange(async (id) => {
+          h.tokenSecretId = id || undefined;
+          await save();
+        }));
+        row.setDesc(`${KIND_NAMES[h.kind]}${h.webUrl ? ` at ${h.webUrl}` : ""}. Choose a secret holding an access token that can read pull requests; public repositories need none.`);
+      }
+      row.addExtraButton((b) => b.setIcon("trash").setTooltip(`Remove ${h.host}`).onClick(async () => {
+        s.customHosts = s.customHosts.filter((x) => x.host !== h.host);
+        await save();
+        this.display();
+      }));
+    }
+
+    const draft: { host: string; kind: HostKind; webUrl: string } = { host: "", kind: "forgejo", webUrl: "" };
+    new Setting(el).setName("Add a server").setDesc("Its name, such as git.example.com, and what kind of server it is.")
+      .addText((t) => t.setPlaceholder("git.example.com").onChange((v) => { draft.host = v; }))
+      .addDropdown((d) => d.addOptions(KIND_NAMES).setValue(draft.kind).onChange((v) => { draft.kind = v as HostKind; }));
+    new Setting(el).setName("Web address").setDesc("Only when it is not simply https://<name>, for example because it uses a port or a sub-folder. Optional.")
+      .addText((t) => t.setPlaceholder("https://git.example.com:3000").onChange((v) => { draft.webUrl = v; }))
+      .addButton((b) => b.setButtonText("Add").setCta().onClick(async () => {
+        const problem = validateHostEntry({ host: draft.host, webUrl: draft.webUrl }, s.customHosts);
+        if (problem) { new Notice(problem); return; }
+        const webUrl = draft.webUrl.trim() ? normalizeWebUrl(draft.webUrl) : undefined;
+        s.customHosts.push({ host: normalizeHostName(draft.host)!, kind: draft.kind, ...(webUrl ? { webUrl } : {}) });
+        await save();
+        this.display();
+      }));
   }
 }

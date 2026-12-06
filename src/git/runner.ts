@@ -1,4 +1,4 @@
-import type { ChildProcess } from "node:child_process";
+import { spawn, type ChildProcess } from "node:child_process";
 import { GitError, classifyStderr, explain } from "./errors";
 import { CommandLog, type CommandTarget } from "./log";
 
@@ -67,8 +67,6 @@ export class GitRunner {
    * @throws GitError on a non-zero exit (unless `allowFailure`), timeout, cancellation or spawn failure.
    */
   async run(options: RunOptions): Promise<RunResult> {
-    // Loaded lazily so a mobile load of the bundle cannot crash (REQ-1.0.8).
-    const { spawn } = await import("node:child_process");
     const started = Date.now();
     const args = [
       ...(options.readOnly ? ["--no-optional-locks"] : []),
@@ -205,7 +203,6 @@ async function killTree(child: ChildProcess): Promise<void> {
   const pid = child.pid;
   if (pid === undefined) return;
   if (process.platform === "win32") {
-    const { spawn } = await import("node:child_process");
     spawn("taskkill", ["/pid", String(pid), "/T", "/F"], { windowsHide: true, stdio: "ignore" });
   } else {
     try {

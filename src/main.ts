@@ -1,4 +1,4 @@
-import { FileSystemAdapter, Notice, Plugin, TFolder, debounce, Platform } from "obsidian";
+import { FileSystemAdapter, Menu, Notice, Plugin, TFolder, debounce, Platform } from "obsidian";
 import { Core } from "./app";
 import { DEFAULT_SETTINGS, normalizeSettings, type PluginSettings } from "./settings";
 import { Actions, type Openers } from "./ui/actions";
@@ -100,13 +100,11 @@ export default class GitSubfolderPlugin extends Plugin implements Openers {
     const ribbon = this.addRibbonIcon("git-branch", "Git Subfolder", () => void this.openView());
     ribbon.addEventListener("contextmenu", (ev) => {
       ev.preventDefault();
-      void import("obsidian").then(({ Menu }) => {
-        const menu = new Menu();
-        menu.addItem((i) => i.setTitle("Sync all folders").setIcon("refresh-cw").onClick(() => void this.actions.syncAll()));
-        menu.addItem((i) => i.setTitle("Check all folders for new changes").setIcon("refresh-ccw").onClick(() => void this.actions.fetchAll()));
-        menu.addItem((i) => i.setTitle("Set up a folder…").setIcon("folder-plus").onClick(() => this.openSetup()));
-        menu.showAtMouseEvent(ev);
-      });
+      const menu = new Menu();
+      menu.addItem((i) => i.setTitle("Sync all folders").setIcon("refresh-cw").onClick(() => void this.actions.syncAll()));
+      menu.addItem((i) => i.setTitle("Check all folders for new changes").setIcon("refresh-ccw").onClick(() => void this.actions.fetchAll()));
+      menu.addItem((i) => i.setTitle("Set up a folder…").setIcon("folder-plus").onClick(() => this.openSetup()));
+      menu.showAtMouseEvent(ev);
     });
   }
 

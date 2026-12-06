@@ -205,7 +205,7 @@ Everything above is reachable from a clear, accessible interface with the entry 
 
 The plugin passes in a real Obsidian, meets the quality targets, and a BRAT-installable prerelease exists.
 
-- [ ] **TASK-24: In-app verification**
+- [x] **TASK-24: In-app verification**
   - **Associated Acceptance Criteria**: `3.1`, `3.5`, `10.1`, `12.3`, `12.4`
   - **Concrete Steps**:
     1. Use the `obsidian-plugin-testing` skill with a throwaway vault and Obsidian instance: load the plugin, open the view from the ribbon, add a folder, run a sync against a local remote, run each wizard on a fixture folder.

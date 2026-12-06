@@ -153,17 +153,27 @@ export class ParentGuard {
    * accepted, and no optional locks are taken, so polling never blocks
    * obsidian-git or the user's own Git commands.
    */
-  async readQuery(args: readonly string[], signal?: AbortSignal): Promise<RunResult> {
+  async readQuery(
+    args: readonly string[],
+    options: { signal?: AbortSignal; allowFailure?: boolean } = {},
+  ): Promise<RunResult> {
     const { verb } = splitVerb(args);
     if (!READ_VERBS.has(verb)) block(`'${verb}' is not a read-only query`, args);
-    return this.cfg.runner.run({ cwd: this.cfg.repoRoot, args, target: "parent", readOnly: true, signal, allowFailure: false });
+    return this.cfg.runner.run({
+      cwd: this.cfg.repoRoot,
+      args,
+      target: "parent",
+      readOnly: true,
+      signal: options.signal,
+      allowFailure: options.allowFailure ?? false,
+    });
   }
 
   /** `git status` for one folder, as porcelain v2 with branch headers (NUL separated). */
   async status(folder: string, signal?: AbortSignal): Promise<string> {
     const r = await this.readQuery(
       ["status", "--porcelain=v2", "--branch", "-z", "--untracked-files=all", "--", folder],
-      signal,
+      { signal },
     );
     return r.stdout;
   }

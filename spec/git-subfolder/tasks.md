@@ -64,7 +64,7 @@ Environment and folder classification are correct, folders can be registered, an
     3. Show the "git missing" and "subtree missing" states as data the UI can render, with actions disabled accordingly.
     4. Test with `git` removed from `PATH` and with a fixture lacking the subtree command.
 
-- [ ] **TASK-7: Folder classification**
+- [x] **TASK-7: Folder classification**
   - **Associated Acceptance Criteria**: `1.1`, `1.2`, `10.3`
   - **Concrete Steps**:
     1. Implement `classifyFolder()` exactly as the flow in design D1, returning `kind`, `reasons` and warnings.

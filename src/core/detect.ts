@@ -23,6 +23,8 @@ export interface EnvIssue {
 
 /** Everything the plugin knows about its Git environment. */
 export interface EnvState {
+  /** Absolute vault folder. */
+  vaultAbs: string;
   git: { ok: boolean; version?: string; path?: string };
   /** True when `git subtree` exists; subtree actions are disabled otherwise (REQ-1.0.7). */
   subtree: boolean;
@@ -119,7 +121,7 @@ export async function detectEnvironment(opts: DetectOptions): Promise<EnvState> 
       message: "Git was not found. Install Git or set its location in the plugin settings.",
       action: "open-settings",
     });
-    return { git: { ok: false }, subtree: false, parent: { kind: "none" }, issues };
+    return { vaultAbs: opts.vaultAbs, git: { ok: false }, subtree: false, parent: { kind: "none" }, issues };
   }
   const subtree = await hasSubtree(opts.runner);
   if (!subtree) {
@@ -130,5 +132,5 @@ export async function detectEnvironment(opts: DetectOptions): Promise<EnvState> 
     });
   }
   const parent = await findParent(opts.runner, opts.vaultAbs);
-  return { git: { ok: true, version: found.version, path: found.path }, subtree, parent, issues };
+  return { vaultAbs: opts.vaultAbs, git: { ok: true, version: found.version, path: found.path }, subtree, parent, issues };
 }

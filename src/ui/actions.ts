@@ -5,8 +5,10 @@ import type { Core } from "../app";
 import { describeError, type FolderSnapshot } from "../core/store";
 import { renderCommitMessage } from "../core/commitMessage";
 import { folderAbsPath, folderNotePath } from "../core/openTargets";
+import { splitSparse } from "../core/sparse";
 import { onPath, terminalCommand } from "../core/terminal";
 import { GitError } from "../git/errors";
+import { SparseEditModal } from "./sparseEdit";
 
 /** Things the interface can open; implemented by the plugin so views stay decoupled from wizards. */
 export interface Openers {
@@ -37,6 +39,23 @@ export class Actions {
     // openPath reports a failure as text instead of throwing.
     const problem = await shell.openPath(abs);
     if (problem) new Notice(`Could not open the folder: ${problem}`, 8000);
+  }
+
+  /** Opens the editor for which folders and files a partial folder includes, and applies the change. */
+  async changeIncluded(snap: FolderSnapshot): Promise<void> {
+    const repo = this.core.store.services(snap.folder, snap.state).repo;
+    const current = await repo?.sparsePaths();
+    if (!repo || !current) return;
+    const { entries, specdevship } = splitSparse(current);
+    new SparseEditModal(this.app, entries, specdevship, async (paths, sds) => {
+      try {
+        const { added, removed } = await repo.setSparsePaths(paths, sds);
+        await this.core.store.refresh();
+        new Notice(added.length + removed.length === 0 ? "Nothing changed." : `Now including ${paths.join(", ") || "only the SpecDevShip folders"}.`);
+      } catch (e) {
+        new Notice(describeError(e), 10000);
+      }
+    }).open();
   }
 
   /**

@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { Core } from "../src/app";
 import { gatherSetupFacts, planSetup } from "../src/core/plans/setup";
 import { buildDiagnostics } from "../src/core/diagnostics";
+import type { FolderSnapshot } from "../src/core/store";
 import { DEFAULT_SETTINGS, normalizeSettings } from "../src/settings";
 import { Sandbox, git, write } from "./fixtures";
 
@@ -126,5 +127,14 @@ describe("diagnostics (11.4)", () => {
     const text = buildDiagnostics({ pluginVersion: "1", env: c.env, ogit: c.ogit, settings, snapshots: [], linkCounts: { broken: 2, retargeted: 1, removed: 0, canvases: 3 } });
     expect(text).toContain("Link check after a pull: on; last result: 2 broken, 1 redirected, 0 removed, 3 canvases");
     expect(buildDiagnostics({ pluginVersion: "1", env: c.env, ogit: c.ogit, settings, snapshots: [] })).toContain("Link check after a pull: on");
+  });
+
+  it("marks a partial folder in diagnostics without naming what it includes (partial-repository-folders TASK-7)", async () => {
+    const { c, settings } = await core();
+    settings.folders.push({ id: "f1", path: "Code", mode: "independent" });
+    const snap = { id: "f1", folder: settings.folders[0]!, state: { kind: "independent", reasons: [], warnings: [] }, behind: 0, ahead: 0, sparse: ["secret-name"] } as unknown as FolderSnapshot;
+    const text = buildDiagnostics({ pluginVersion: "1", env: c.env, ogit: c.ogit, settings, snapshots: [snap] });
+    expect(text).toContain("partial checkout");
+    expect(text).not.toContain("secret-name");
   });
 });

@@ -537,3 +537,32 @@ describe("Tracking what a pull moved (link-repair TASK-2)", () => {
     await expect(v.store.sync(f.id)).resolves.toMatchObject({ summary: expect.stringMatching(/Pulled/) });
   });
 });
+
+describe("a partial folder (partial-repository-folders TASK-7)", () => {
+  it("knows its included paths and counts only the waiting commits that touch them", async () => {
+    const w = await vaultWith(["Code"]);
+    const f = w.folders.Code!;
+    git(f.dir, "sparse-checkout", "set", "--no-cone", "/README.md");
+    agentPush(f.agent, "shared.md", "other change\n");
+    git(f.dir, "fetch", "-q");
+    await w.store.refresh();
+    let snap = w.store.snapshot(f.id)!;
+    expect(snap.sparse).toEqual(["README.md"]);
+    expect(snap.behind).toBe(1);
+    expect(snap.behindIncluded).toBe(0);
+    expect(snap.incoming?.commits).toEqual([]);
+
+    agentPush(f.agent, "README.md", "changed\n");
+    git(f.dir, "fetch", "-q");
+    await w.store.refresh();
+    snap = w.store.snapshot(f.id)!;
+    expect(snap.behind).toBe(2);
+    expect(snap.behindIncluded).toBe(1);
+  });
+
+  it("leaves a whole repository unscoped", async () => {
+    const w = await vaultWith(["Whole"]);
+    expect(w.store.snapshot(w.folders.Whole!.id)!.sparse).toBeUndefined();
+    expect(w.store.snapshot(w.folders.Whole!.id)!.behindIncluded).toBeUndefined();
+  });
+});

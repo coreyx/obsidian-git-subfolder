@@ -11,6 +11,7 @@ import type { StatusChange } from "../git/parse";
 import { UserError } from "../git/errors";
 import type { Actions } from "./actions";
 import { badge, banner, button, changeLabel, changeLetter, disabledLink, externalLink, modeLabel, relativeTime, renderDiff } from "./components";
+import { splitSparse } from "../core/sparse";
 import { confirmDialog } from "./confirm";
 import { LinkFixModal } from "./linkFix";
 import type { LinkWatcher } from "./links";
@@ -152,6 +153,7 @@ export class GitSubfolderView extends ItemView {
       menu.addItem((i) => i.setTitle("Open in terminal").setIcon("terminal").onClick(() => this.actions.openTerminal(snap)));
       menu.addItem((i) => i.setTitle("Finish, or stop managing, this folder…").setIcon("flag").onClick(() => this.actions.open.openFinish(snap.id)));
       const svc = this.core.store.services(snap.folder, snap.state);
+      if (snap.sparse) menu.addItem((i) => i.setTitle("Change included folders…").setIcon("list-filter").onClick(() => void this.actions.changeIncluded(snap)));
       if (svc.repo) menu.addItem((i) => i.setTitle("Switch branch…").setIcon("git-branch").onClick(() => void this.pickBranch(snap, { x: ev.clientX, y: ev.clientY })));
       menu.addItem((i) => i.setTitle("Why is it in this state?").setIcon("help-circle").onClick(() => new Notice(snap.state.reasons.join(". ") || "No details.", 8000)));
     }
@@ -237,7 +239,12 @@ export class GitSubfolderView extends ItemView {
       else disabledLink(line, head, "This branch is not on the remote yet, so it has no page there.");
     } else line.createSpan({ text: head });
     if (st.branch.upstream) line.createSpan({ cls: "gsf-dim", text: `tracking ${st.branch.upstream}` });
-    line.createSpan({ cls: "gsf-dim", text: `ahead ${snap.ahead}, behind ${snap.behind}` });
+    line.createSpan({ cls: "gsf-dim", text: `ahead ${snap.ahead}, behind ${snap.behind}${snap.behindIncluded !== undefined && snap.behind > 0 ? ` (${snap.behindIncluded} in the included folders)` : ""}` });
+    if (snap.sparse) {
+      const split = splitSparse(snap.sparse);
+      const names = [...split.entries, ...(split.specdevship ? ["SpecDevShip folders"] : [])];
+      line.createSpan({ cls: "gsf-dim", text: `Only: ${names.join(", ")}` });
+    }
   }
 
   /** Where the remote lives: a link when the server is known, otherwise its address and a way to add the server. */
@@ -463,7 +470,7 @@ export class GitSubfolderView extends ItemView {
     if (!inc || inc.commits.length === 0) return;
     const section = el.createEl("details", { cls: "gsf-section" });
     section.open = true;
-    section.createEl("summary", { text: `Incoming: ${inc.commits.length} commit(s) on the remote, ${inc.files.length} file(s) changed` });
+    section.createEl("summary", { text: `Incoming: ${inc.commits.length} commit(s) on the remote, ${inc.files.length} file(s) changed${snap.sparse ? " in the included folders" : ""}` });
     const list = section.createEl("ul", { cls: "gsf-commits" });
     for (const c of inc.commits.slice(0, 20)) list.createEl("li", { text: `${c.subject} — ${c.author}` });
     const files = section.createEl("ul", { cls: "gsf-files" });

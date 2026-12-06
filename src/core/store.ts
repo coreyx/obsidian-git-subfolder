@@ -32,6 +32,10 @@ export interface FolderSnapshot {
   links?: RemoteInfo;
   /** The folder's current commit and the remote's latest, for the view. */
   latest?: LatestCommits;
+  /** The folders and files a partial folder includes; absent for a whole repository. */
+  sparse?: string[];
+  /** For a partial folder: how many of the waiting commits touch the included paths. */
+  behindIncluded?: number;
   /** A readable problem, shown instead of the data above. */
   error?: string;
   busy?: "refresh" | "fetch" | "sync";
@@ -173,7 +177,7 @@ export class FolderStore {
 
   private async reportMoves(folder: ManagedFolder, svc: FolderServices, before: string, after: string): Promise<void> {
     try {
-      const changes = svc.repo ? await svc.repo.changesBetween(before, after) : svc.subtree ? await svc.subtree.changesBetween(before, after) : undefined;
+      const changes = svc.repo ? await svc.repo.changesBetween(before, after, await svc.repo.sparsePaths()) : svc.subtree ? await svc.subtree.changesBetween(before, after) : undefined;
       if (!changes) return;
       const ctx: PathContext = { folderPath: folder.path, fromRepoRoot: !svc.repo, repoOffset: this.deps.getEnv().parent.model?.offset };
       const { moves, removed } = vaultMoves(changes, ctx);
@@ -331,9 +335,11 @@ export class FolderStore {
         snap.status = await svc.repo.status();
         snap.behind = snap.status.branch.behind;
         snap.ahead = snap.status.branch.ahead;
-        if (snap.behind > 0) snap.incoming = await svc.repo.incoming();
+        snap.sparse = await svc.repo.sparsePaths();
+        if (snap.behind > 0) snap.incoming = await svc.repo.incoming(undefined, snap.sparse);
+        if (snap.sparse && snap.incoming) snap.behindIncluded = snap.incoming.commits.length;
         if (svc.submodule) snap.pointer = await svc.submodule.pointerStatus(true);
-        await this.readRemoteInfo(snap, svc.repo);
+        await this.readRemoteInfo(snap, svc.repo, snap.sparse);
       } else if (svc.parentRepo) {
         snap.status = await svc.parentRepo.status();
         if (svc.subtree) {
@@ -358,11 +364,11 @@ export class FolderStore {
    * decoration for the view, so a failure leaves the fields empty rather than
    * turning into an error banner.
    */
-  private async readRemoteInfo(snap: FolderSnapshot, repo: NestedRepo): Promise<void> {
+  private async readRemoteInfo(snap: FolderSnapshot, repo: NestedRepo, scope?: readonly string[]): Promise<void> {
     try {
       const tracked = await repo.trackedRemote();
       if (tracked) snap.links = { name: tracked.name, url: tracked.url, parsed: parseRemote(tracked.url, this.deps.settings) };
-      snap.latest = await repo.latestCommits(tracked?.name);
+      snap.latest = await repo.latestCommits(tracked?.name, scope);
     } catch {
       snap.links = undefined;
       snap.latest = undefined;

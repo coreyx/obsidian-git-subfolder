@@ -43,7 +43,7 @@ export function buildDiagnostics(input: DiagnosticsInput): string {
   for (const f of settings.folders) {
     const snap = input.snapshots.find((s) => s.id === f.id);
     const remote = f.subtree ? ` remote ${f.subtree.remote} branch ${f.subtree.branch}` : "";
-    lines.push(`- ${f.path}: ${f.mode}, state ${snap?.state.kind ?? "unknown"}${remote}${snap?.error ? `, problem: ${snap.error}` : ""}`);
+    lines.push(`- ${f.path}: ${f.mode}, state ${snap?.state.kind ?? "unknown"}${snap?.sparse ? ", partial checkout" : ""}${remote}${snap?.error ? `, problem: ${snap.error}` : ""}`);
   }
   for (const i of env.issues) lines.push(`Issue: ${i.message}`);
   return mask(lines.join("\n"));

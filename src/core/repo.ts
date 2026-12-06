@@ -8,6 +8,7 @@ import { LOG_FORMAT, parseLog, parseNameStatus, parseStatusV2, type BranchInfo, 
 import type { RepoQueue } from "../git/queue";
 import type { GitRunner, RunResult } from "../git/runner";
 import type { PullStrategy } from "../settings";
+import { parseSparseList, pathspecs } from "./sparse";
 
 /** A folder's repository state, grouped the way the UI shows it. */
 export interface RepoStatus {
@@ -18,6 +19,11 @@ export interface RepoStatus {
   unstaged: StatusChange[];
   untracked: StatusChange[];
   conflicts: StatusChange[];
+}
+
+/** Pathspec arguments (after `--`) that limit a history query to a partial checkout's paths; none for a whole one. */
+function scopeArgs(scope: readonly string[] | undefined): string[] {
+  return scope && scope.length > 0 ? ["--", ...pathspecs(scope)] : [];
 }
 
 /** Result of a commit. */
@@ -293,11 +299,12 @@ export class NestedRepo {
    * What the upstream has that this branch does not: its commits and the files
    * they change (REQ-14.0.7). Empty when there is no upstream or nothing new.
    */
-  async incoming(signal?: AbortSignal): Promise<Incoming> {
+  async incoming(signal?: AbortSignal, scope?: readonly string[]): Promise<Incoming> {
+    const only = scopeArgs(scope);
     const probe = await this.read(["rev-parse", "--verify", "-q", "@{upstream}"], { allowFailure: true, signal });
     if (probe.code !== 0) return { commits: [], files: [] };
-    const log = await this.read(["log", `--format=${LOG_FORMAT}`, "HEAD..@{upstream}"], { signal });
-    const diff = await this.read(["diff", "--name-status", "-z", "HEAD...@{upstream}"], { signal });
+    const log = await this.read(["log", `--format=${LOG_FORMAT}`, "HEAD..@{upstream}", ...only], { signal });
+    const diff = await this.read(["diff", "--name-status", "-z", "HEAD...@{upstream}", ...only], { signal });
     return { commits: parseLog(log.stdout), files: parseNameStatus(diff.stdout) };
   }
 
@@ -367,8 +374,8 @@ export class NestedRepo {
    * What moved between two commits, read-only. Paths start at this repository's root.
    * Git reports a rename only when it is similar enough, so a heavily edited move shows as a delete and an add.
    */
-  async changesBetween(before: string, after: string): Promise<ChangeSet> {
-    const r = await this.read(["diff", "-M", "--name-status", "-z", before, after], { allowFailure: true });
+  async changesBetween(before: string, after: string, scope?: readonly string[]): Promise<ChangeSet> {
+    const r = await this.read(["diff", "-M", "--name-status", "-z", before, after, ...scopeArgs(scope)], { allowFailure: true });
     return r.code === 0 ? parseRenameStatus(r.stdout) : { renames: [], deleted: [], added: [], modified: [] };
   }
 
@@ -419,14 +426,15 @@ export class NestedRepo {
    * current commit, which is when its page exists on the server.
    * @param trackedName The tracked remote's name when the caller already has it, to save a lookup.
    */
-  async latestCommits(trackedName?: string): Promise<LatestCommits> {
+  async latestCommits(trackedName?: string, scope?: readonly string[]): Promise<LatestCommits> {
+    const only = scopeArgs(scope);
     const line = (out: string): CommitLine | undefined => {
       const c = parseLog(out)[0];
       return c ? { ...c, shortSha: c.sha.slice(0, 7) } : undefined;
     };
-    const head = await this.read(["log", "-1", `--format=${LOG_FORMAT}`, "HEAD"], { allowFailure: true });
+    const head = await this.read(["log", "-1", `--format=${LOG_FORMAT}`, "HEAD", ...only], { allowFailure: true });
     const local = head.code === 0 ? line(head.stdout) : undefined;
-    const upstream = await this.read(["log", "-1", `--format=${LOG_FORMAT}`, "@{upstream}"], { allowFailure: true });
+    const upstream = await this.read(["log", "-1", `--format=${LOG_FORMAT}`, "@{upstream}", ...only], { allowFailure: true });
     const remote = upstream.code === 0 ? line(upstream.stdout) : undefined;
     if (!local) return { remote };
     const name = trackedName ?? (await this.trackedRemote())?.name;
@@ -436,6 +444,18 @@ export class NestedRepo {
       pushed = contains.code === 0 && contains.stdout.trim().length > 0;
     }
     return { local: { ...local, pushed }, remote };
+  }
+
+  /**
+   * The folders and files this repository includes when it is a partial checkout, or
+   * `undefined` for a whole one. Read from Git each time, so a repository set up by hand counts too.
+   */
+  async sparsePaths(): Promise<string[] | undefined> {
+    const on = await this.read(["config", "--get", "core.sparseCheckout"], { allowFailure: true });
+    if (on.code !== 0 || on.stdout.trim() !== "true") return undefined;
+    const list = await this.read(["sparse-checkout", "list"], { allowFailure: true });
+    const paths = list.code === 0 ? parseSparseList(list.stdout) : [];
+    return paths.length > 0 ? paths : undefined;
   }
 
   /** Adds a remote. The URL must not contain credentials. */

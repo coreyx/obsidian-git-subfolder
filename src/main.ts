@@ -2,6 +2,7 @@ import { FileSystemAdapter, Menu, Notice, Plugin, TFolder, debounce, Platform } 
 import { Core } from "./app";
 import { DEFAULT_SETTINGS, normalizeSettings, type PluginSettings } from "./settings";
 import { Actions, type Openers } from "./ui/actions";
+import { LinkWatcher } from "./ui/links";
 import { FolderPicker } from "./ui/folderPicker";
 import { GitSubfolderSettingTab } from "./ui/settingsTab";
 import { statusBarText } from "./ui/statusBar";
@@ -18,6 +19,7 @@ export default class GitSubfolderPlugin extends Plugin implements Openers {
   prefs: PluginSettings = { ...DEFAULT_SETTINGS };
   core!: Core;
   actions!: Actions;
+  links!: LinkWatcher;
   private statusEl: HTMLElement | null = null;
 
   /** Called by Obsidian when the plugin is enabled. */
@@ -42,6 +44,8 @@ export default class GitSubfolderPlugin extends Plugin implements Openers {
       onIncoming: (s) => new Notice(`${s.folder.path}: ${s.behind} new from the remote. Open Git Subfolder and press Sync to bring it in.`, 8000),
     });
     this.actions = new Actions(this.app, this.core, this);
+    this.links = new LinkWatcher(this.app, this.core);
+    this.core.store.pullHooks = this.links.hooks();
 
     this.registerView(VIEW_TYPE, (leaf) => new GitSubfolderView(leaf, this.core, this.actions));
     this.addSettingTab(new GitSubfolderSettingTab(this.app, this));

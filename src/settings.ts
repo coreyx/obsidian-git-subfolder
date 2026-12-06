@@ -88,6 +88,12 @@ export interface PluginSettings {
   ghPath: string;
   /** Program that opens a terminal in a folder; empty means choose one for the system. */
   terminalPath: string;
+  /** After a pull that moves files, look for links in the vault that it broke (read-only). */
+  checkLinksAfterPull: boolean;
+  /** Offer to fix, and fix, links inside the managed folder as well as outside it. */
+  fixLinksInFolder: boolean;
+  /** Fix broken links automatically after a pull (only when Obsidian's own link updating is on). */
+  fixLinksAutomatically: boolean;
   /** Servers beyond the built-in hosts. */
   customHosts: CustomHost[];
   folders: ManagedFolder[];
@@ -113,6 +119,9 @@ export const DEFAULT_SETTINGS: PluginSettings = {
   showPullRequests: false,
   ghPath: "",
   terminalPath: "",
+  checkLinksAfterPull: true,
+  fixLinksInFolder: false,
+  fixLinksAutomatically: false,
   customHosts: [],
   folders: [],
 };
@@ -201,6 +210,9 @@ export function normalizeSettings(raw: unknown): PluginSettings {
     showPullRequests: pick(raw.showPullRequests, d.showPullRequests, bool),
     ghPath: pick(raw.ghPath, d.ghPath, str),
     terminalPath: pick(raw.terminalPath, d.terminalPath, str),
+    checkLinksAfterPull: pick(raw.checkLinksAfterPull, d.checkLinksAfterPull, bool),
+    fixLinksInFolder: pick(raw.fixLinksInFolder, d.fixLinksInFolder, bool),
+    fixLinksAutomatically: pick(raw.fixLinksAutomatically, d.fixLinksAutomatically, bool),
     customHosts,
     folders,
   };

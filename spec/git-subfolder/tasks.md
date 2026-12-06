@@ -133,7 +133,7 @@ All three modes can show status, commit, pull, push and sync, with parent safety
 
 The plans for every mode, source and outcome exist, run through one executor, and are proven on fixtures.
 
-- [ ] **TASK-15: Plan model, executor and archive**
+- [x] **TASK-15: Plan model, executor and archive**
   - **Associated Acceptance Criteria**: `7.2`, `7.3`, `7.6`, `8.4`
   - **Concrete Steps**:
     1. Implement `core/plan.ts` types, the preflight checks shared by planners, and `executePlan()` that runs in order, stops at the first failure and returns done / failed / not run.

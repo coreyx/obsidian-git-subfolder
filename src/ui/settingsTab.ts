@@ -66,7 +66,7 @@ export class GitSubfolderSettingTab extends PluginSettingTab {
     new Setting(el).setName("Remote links and pull requests").setHeading();
     new Setting(el).setName("Show open pull requests")
       .setDesc("Lists open pull requests for the selected folder. This makes network calls: GitHub folders use the GitHub CLI and your gh login, and Forgejo folders call that server with the token you choose below. Off by default.")
-      .addToggle((t) => t.setValue(s.showPullRequests).onChange(async (v) => { s.showPullRequests = v; await save(); }));
+      .addToggle((t) => t.setValue(s.showPullRequests).onChange(async (v) => { s.showPullRequests = v; await save(); await this.plugin.core.refreshPullRequests(); }));
     new Setting(el).setName("GitHub CLI")
       .setDesc("Leave empty to find gh automatically. Set a full path if it is installed somewhere unusual.")
       .addText((t) => t.setPlaceholder("gh").setValue(s.ghPath).onChange(async (v) => { s.ghPath = v.trim(); await save(); }));

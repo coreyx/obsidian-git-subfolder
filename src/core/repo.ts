@@ -364,7 +364,9 @@ export class NestedRepo {
     }
     name ??= names.includes("origin") ? "origin" : names.length === 1 ? names[0] : undefined;
     if (!name) return undefined;
-    const url = await this.remoteUrl(name);
+    // The configured address, not `remote get-url`, which expands `insteadOf` rewrites into an address the user never wrote.
+    const configured = (await this.read(["config", "--get", `remote.${name}.url`], { allowFailure: true })).stdout.trim();
+    const url = configured || (await this.remoteUrl(name));
     return url ? { name, url: redact(url) } : undefined;
   }
 

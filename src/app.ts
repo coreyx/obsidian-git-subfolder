@@ -5,6 +5,7 @@ import { detectEnvironment, type EnvState } from "./core/detect";
 import { buildDiagnostics } from "./core/diagnostics";
 import { ogitNotices, probeObsidianGit, type OgitHost, type OgitNotice, type OgitProbe } from "./core/ogit";
 import { executePlan, type ExecuteHooks, type Plan, type PlanContext, type PlanReport } from "./core/plan";
+import { httpsGet } from "./core/http";
 import { FolderRegistry, discoverSubmodules } from "./core/registry";
 import { FolderStore, type FolderSnapshot, type StoreDeps } from "./core/store";
 import { ParentGuard } from "./git/guard";
@@ -23,6 +24,8 @@ export interface CoreHost {
   save(): Promise<void>;
   ogit: OgitHost;
   pluginVersion: string;
+  /** Reads a secret by name from Obsidian's secret storage; absent in tests. */
+  getSecret?(id: string): string | null;
   /** Shows a short message and returns when it is dismissed. */
   onIncoming(snapshot: FolderSnapshot): void;
 }
@@ -50,8 +53,20 @@ export class Core {
     this.registry = new FolderRegistry(host.settings, () => host.save(), host.configDir);
     this.store = new FolderStore({
       runner: this.runner, queue: this.queue, getEnv: () => this.env, settings: host.settings, registry: this.registry,
-      onIncoming: (s) => host.onIncoming(s), ...storeOverrides,
+      onIncoming: (s) => host.onIncoming(s),
+      pullRequests: {
+        runTool: (exe, args, options) => this.runner.runTool(exe, args, options),
+        httpGet: (url, options) => httpsGet(url, options),
+        getSecret: (id) => host.getSecret?.(id) ?? null,
+        settings: host.settings,
+      },
+      ...storeOverrides,
     });
+  }
+
+  /** Looks up pull requests now (the Refresh button, and when the setting is switched on). */
+  refreshPullRequests(id?: string): Promise<void> {
+    return this.store.refreshPullRequests(id);
   }
 
   /** Detects Git and the vault repository, then reads every folder. Safe to call again. */
@@ -132,7 +147,7 @@ export class Core {
   diagnostics(): string {
     return buildDiagnostics({
       pluginVersion: this.host.pluginVersion, env: this.env, ogit: this.ogit, settings: this.host.settings,
-      snapshots: this.store.all(), homePath: homedir(),
+      snapshots: this.store.all(), homePath: homedir(), secretIsSet: (id) => !!this.host.getSecret?.(id),
     });
   }
 

@@ -11,6 +11,8 @@ export interface DiagnosticsInput {
   ogit: OgitProbe;
   settings: PluginSettings;
   snapshots: readonly FolderSnapshot[];
+  /** Whether a named secret holds a value. The value itself is never read into the report. */
+  secretIsSet?: (id: string) => boolean;
   /** Home directory, masked as `~`. */
   homePath?: string;
 }
@@ -30,6 +32,9 @@ export function buildDiagnostics(input: DiagnosticsInput): string {
     `Vault repository: ${env.parent.kind === "none" ? "none" : env.parent.kind === "root" ? "at the vault root" : "above the vault"}`,
     `obsidian-git: ${input.ogit.enabled ? "enabled" : "not enabled"}`,
     `Pull strategy: ${settings.pullStrategy}; auto-fetch ${settings.autoFetchMinutes} min; auto-pull when safe ${settings.autoPullWhenSafe ? "on" : "off"}`,
+    `Pull requests: ${settings.showPullRequests ? "on" : "off"}`,
+    // Server names are left out on purpose: a report may be pasted somewhere public.
+    ...settings.customHosts.map((h, i) => `Server ${i + 1}: ${h.kind}${h.kind === "forgejo" ? `, token ${h.tokenSecretId && input.secretIsSet?.(h.tokenSecretId) ? "set" : "not set"}` : ""}`),
     `Folders (${settings.folders.length}):`,
   ];
   for (const f of settings.folders) {

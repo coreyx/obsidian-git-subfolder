@@ -34,6 +34,7 @@ export default class GitSubfolderPlugin extends Plugin implements Openers {
       settings: this.prefs,
       save: () => this.saveData(this.prefs),
       pluginVersion: this.manifest.version,
+      getSecret: (id) => this.app.secretStorage.getSecret(id),
       ogit: {
         isPluginEnabled: (id) => !!(this.app as unknown as { plugins?: { enabledPlugins?: Set<string> } }).plugins?.enabledPlugins?.has(id),
         readConfigFile: async (path) => { try { return await adapter.read(`${this.app.vault.configDir}/${path}`); } catch { return null; } },

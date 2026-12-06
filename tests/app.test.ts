@@ -81,4 +81,20 @@ describe("diagnostics (11.4)", () => {
     expect(text.replace(/\\/g, "/")).not.toContain(vault.replace(/\\/g, "/"));
     expect(text).not.toContain(sb!.path(""));
   });
+  it("says whether pull requests are on and whether a token is set, without server names or secret values (TASK-11)", async () => {
+    const { c, settings } = await core();
+    settings.showPullRequests = true;
+    settings.customHosts.push({ host: "private-forge.example.net", kind: "forgejo", tokenSecretId: "my-forge-token" }, { host: "ghe.example.net", kind: "github" });
+    const withToken = buildDiagnostics({ pluginVersion: "1", env: c.env, ogit: c.ogit, settings, snapshots: [], secretIsSet: (id) => id === "my-forge-token" });
+    expect(withToken).toContain("Pull requests: on");
+    expect(withToken).toContain("Server 1: forgejo, token set");
+    expect(withToken).toContain("Server 2: github");
+    const without = buildDiagnostics({ pluginVersion: "1", env: c.env, ogit: c.ogit, settings, snapshots: [], secretIsSet: () => false });
+    expect(without).toContain("Server 1: forgejo, token not set");
+    for (const text of [withToken, without]) {
+      expect(text).not.toContain("private-forge");
+      expect(text).not.toContain("ghe.example");
+      expect(text).not.toContain("my-forge-token");
+    }
+  });
 });

@@ -5,7 +5,8 @@ import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs
 import { join } from "node:path";
 import { detectEnvironment, type EnvState } from "../src/core/detect";
 import { FolderRegistry } from "../src/core/registry";
-import { FolderStore, type FolderSnapshot } from "../src/core/store";
+import type { PullRequestDeps } from "../src/core/prs";
+import { FolderStore, type FolderSnapshot, type StoreDeps } from "../src/core/store";
 import { RepoQueue } from "../src/git/queue";
 import { DEFAULT_SETTINGS, normalizeSettings, type PluginSettings } from "../src/settings";
 import { Sandbox, git, hasSubtree, makeRunner, write } from "./fixtures";
@@ -22,7 +23,7 @@ afterEach(async () => {
  * A vault whose parent repository is real, with `names` set up as independent
  * folders cloned from separate remotes, plus an "agent" clone per remote.
  */
-async function vaultWith(names: string[], overrides: Partial<PluginSettings> = {}) {
+async function vaultWith(names: string[], overrides: Partial<PluginSettings> = {}, extra: Partial<StoreDeps> = {}) {
   sb = new Sandbox();
   const { root, vault } = sb.parent();
   const settings = normalizeSettings({ ...DEFAULT_SETTINGS, ...overrides, folders: [] });
@@ -34,6 +35,7 @@ async function vaultWith(names: string[], overrides: Partial<PluginSettings> = {
     runner, queue: new RepoQueue(), getEnv: () => env, settings, registry, lockWaitMs: 20,
     onIncoming: (s) => incoming.push(s),
     scheduler: { setInterval: () => 1, clearInterval: () => undefined },
+    ...extra,
   });
   const folders: Record<string, { id: string; dir: string; agent: string; remote: string }> = {};
   for (const name of names) {
@@ -336,5 +338,131 @@ describe.skipIf(!hasSubtree)("Remote links for a subtree (TASK-7)", () => {
     expect(JSON.stringify([snap.links, snap.latest])).not.toContain("tok-123");
     expect(snap.latest?.local).toBeUndefined();
     expect(snap.latest?.remote).toMatchObject({ sha: "0123456789abcdef0123456789abcdef01234567", shortSha: "0123456" });
+  });
+});
+
+describe("Pull request lookups in the store (TASK-11)", () => {
+  /** Scripted pull request dependencies; `gate` lets a test hold an answer back. */
+  function prDeps() {
+    const calls: { repo: string }[] = [];
+    const gates: (() => void)[] = [];
+    const deps: PullRequestDeps = {
+      runTool: async (_exe, args, options) => {
+        calls.push({ repo: String(args[args.indexOf("--repo") + 1]) });
+        if (options?.signal?.aborted) throw new Error("aborted");
+        const rows = JSON.stringify([{ number: calls.length, title: `PR ${calls.length}`, author: { login: "a" }, isDraft: false, headRefName: "b" }]);
+        return { stdout: rows, stderr: "", code: 0 };
+      },
+      httpGet: async () => ({ status: 200, body: "[]" }),
+      getSecret: () => null,
+      settings: { ghPath: "" },
+    };
+    return { deps, calls, gates };
+  }
+
+  /** A vault whose folder's remote is shown as a GitHub address but really fetches from the local test remote. */
+  async function githubVault(show: boolean, d = prDeps()) {
+    const v = await vaultWith(["Agent"], { showPullRequests: show }, { pullRequests: d.deps });
+    const f = v.folders.Agent!;
+    git(f.dir, "config", `url.${f.remote.replace(/\\/g, "/")}.insteadOf`, "https://github.com/octo/demo.git");
+    git(f.dir, "remote", "set-url", "origin", "https://github.com/octo/demo.git");
+    await v.store.refresh();
+    return { ...v, f, d };
+  }
+
+  it("does nothing while the setting is off, even after a sync and a fetch", async () => {
+    const v = await githubVault(false);
+    await v.store.fetch(v.f.id);
+    await v.store.sync(v.f.id);
+    await v.store.pullRequestsSettled();
+    expect(v.d.calls).toHaveLength(0);
+    expect(v.store.pullRequestView(v.f.id)).toEqual({ state: undefined, at: undefined, loading: false });
+  });
+
+  it("looks up after a sync and after a fetch, but not on a plain status refresh", async () => {
+    const v = await githubVault(true);
+    await v.store.refresh();
+    await v.store.pullRequestsSettled();
+    expect(v.d.calls).toHaveLength(0);
+    await v.store.fetch(v.f.id);
+    await v.store.pullRequestsSettled();
+    expect(v.d.calls).toHaveLength(1);
+    await v.store.sync(v.f.id);
+    await v.store.pullRequestsSettled();
+    expect(v.d.calls).toHaveLength(2);
+    expect(v.d.calls[0]!.repo).toBe("octo/demo");
+    const view = v.store.pullRequestView(v.f.id);
+    expect(view.loading).toBe(false);
+    expect(view.state).toMatchObject({ kind: "ok" });
+    expect(view.at).toBeGreaterThan(0);
+  });
+
+  it("looks up on request", async () => {
+    const v = await githubVault(true);
+    await v.store.refreshPullRequests(v.f.id);
+    expect(v.d.calls).toHaveLength(1);
+    const state = v.store.pullRequestView(v.f.id).state;
+    if (state?.kind !== "ok") throw new Error("expected ok");
+    expect(state.items[0]!.url).toBe("https://github.com/octo/demo/pull/1");
+  });
+
+  it("tells the view when a lookup starts and when it ends", async () => {
+    const v = await githubVault(true);
+    const seen: boolean[] = [];
+    v.store.subscribe(() => seen.push(v.store.pullRequestView(v.f.id).loading));
+    await v.store.refreshPullRequests(v.f.id);
+    expect(seen[0]).toBe(true);
+    expect(seen.at(-1)).toBe(false);
+  });
+
+  it("drops the answer of a lookup that a newer one replaced", async () => {
+    const d = prDeps();
+    let release!: () => void;
+    const hold = new Promise<void>((r) => (release = r));
+    let n = 0;
+    d.deps.runTool = async (_e, args, options) => {
+      const mine = ++n;
+      if (mine === 1) await hold;
+      const rows = JSON.stringify([{ number: mine, title: `answer ${mine}`, author: { login: "a" }, isDraft: false, headRefName: "b" }]);
+      void options; void args;
+      return { stdout: rows, stderr: "", code: 0 };
+    };
+    const v = await githubVault(true, d);
+    const first = v.store.refreshPullRequests(v.f.id);
+    await v.store.refreshPullRequests(v.f.id);
+    release();
+    await first;
+    const state = v.store.pullRequestView(v.f.id).state;
+    if (state?.kind !== "ok") throw new Error("expected ok");
+    expect(state.items[0]!.title).toBe("answer 2");
+  });
+
+  it("clears the list when the setting is turned off", async () => {
+    const v = await githubVault(true);
+    await v.store.refreshPullRequests(v.f.id);
+    expect(v.store.pullRequestView(v.f.id).state).toBeDefined();
+    v.settings.showPullRequests = false;
+    await v.store.refreshPullRequests();
+    expect(v.store.pullRequestView(v.f.id).state).toBeUndefined();
+  });
+
+  it("cancels a running lookup when the store is disposed", async () => {
+    const d = prDeps();
+    let aborted = false;
+    d.deps.runTool = (_e, _a, options) => new Promise((_, reject) => options?.signal?.addEventListener("abort", () => { aborted = true; reject(new Error("aborted")); }));
+    const v = await githubVault(true, d);
+    const run = v.store.refreshPullRequests(v.f.id);
+    v.store.dispose();
+    await run;
+    expect(aborted).toBe(true);
+    expect(v.store.pullRequestView(v.f.id).state).toBeUndefined();
+  });
+
+  it("shows a folder with an unknown server as not supported, without calling anything", async () => {
+    const d = prDeps();
+    const v = await vaultWith(["Agent"], { showPullRequests: true }, { pullRequests: d.deps });
+    await v.store.refreshPullRequests(v.folders.Agent!.id);
+    expect(d.calls).toHaveLength(0);
+    expect(v.store.pullRequestView(v.folders.Agent!.id).state).toEqual({ kind: "unsupported-host" });
   });
 });

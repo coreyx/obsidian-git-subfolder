@@ -9,6 +9,7 @@ import { classifyFolder, type FolderState } from "./classify";
 import type { EnvState } from "./detect";
 import { absFromVault, repoRel, type PathModel } from "./paths";
 import type { FolderRegistry } from "./registry";
+import { listPullRequests, type PullRequestDeps, type PullRequestState } from "./prs";
 import { NestedRepo, type Incoming, type LatestCommits, type RepoStatus } from "./repo";
 import { SubmoduleOps, UnpushedPointerError, type PointerStatus } from "./submodule";
 import { ParentScopedRepo, SubtreeOps, type PullReadiness } from "./subtree";
@@ -73,6 +74,18 @@ export interface StoreDeps {
   onIncoming?: (snapshot: FolderSnapshot) => void;
   scheduler?: Scheduler;
   lockWaitMs?: number;
+  /** How to look up pull requests. Without it the pull request list is never filled in. */
+  pullRequests?: PullRequestDeps;
+}
+
+/** What the view knows about a folder's pull requests. */
+export interface PullRequestView {
+  /** The last answer, if any lookup has finished. */
+  state?: PullRequestState;
+  /** A lookup is running now. */
+  loading: boolean;
+  /** When the last answer arrived (milliseconds since 1970). */
+  at?: number;
 }
 
 /** The services available for a folder, depending on its mode. */
@@ -101,6 +114,9 @@ export class FolderStore {
   private aborts = new Map<string, AbortController>();
   private notified = new Map<string, number>();
   private timer: unknown;
+  private prState = new Map<string, { state: PullRequestState; at: number }>();
+  /** Pull request lookups running now, one per folder. */
+  private prRuns = new Map<string, { ac: AbortController; done: Promise<void> }>();
 
   /** @param deps Runner, settings, registry and callbacks. */
   constructor(private readonly deps: StoreDeps) {}
@@ -109,6 +125,60 @@ export class FolderStore {
   subscribe(cb: () => void): () => void {
     this.listeners.add(cb);
     return () => this.listeners.delete(cb);
+  }
+
+  /** What to show for a folder's pull requests. */
+  pullRequestView(id: string): PullRequestView {
+    const got = this.prState.get(id);
+    return { state: got?.state, at: got?.at, loading: this.prRuns.has(id) };
+  }
+
+  /** Resolves when every running pull request lookup has finished. */
+  async pullRequestsSettled(): Promise<void> {
+    await Promise.all([...this.prRuns.values()].map((r) => r.done));
+  }
+
+  /**
+   * Looks up open pull requests, for one folder or all. Does nothing unless the
+   * setting is on, and runs at most one lookup per folder: asking again while
+   * one runs cancels it and starts over, so an answer for an out-of-date
+   * remote is never shown. Called after a sync and after each fetch, and by
+   * the Refresh button; never by the periodic status refresh.
+   */
+  refreshPullRequests(id?: string): Promise<void> {
+    const deps = this.deps.pullRequests;
+    if (!this.deps.settings.showPullRequests || !deps) {
+      for (const run of this.prRuns.values()) run.ac.abort();
+      this.prRuns.clear();
+      if (this.prState.size > 0) {
+        this.prState.clear();
+        this.emit();
+      }
+      return Promise.resolve();
+    }
+    const targets = this.deps.registry.list().filter((f) => !id || f.id === id);
+    return Promise.all(targets.map((f) => this.lookUpPullRequests(f, deps))).then(() => undefined);
+  }
+
+  private lookUpPullRequests(folder: ManagedFolder, deps: PullRequestDeps): Promise<void> {
+    this.prRuns.get(folder.id)?.ac.abort();
+    const ac = new AbortController();
+    const run = (async (): Promise<void> => {
+      let state: PullRequestState;
+      try {
+        state = await listPullRequests(this.snapshots.get(folder.id)?.links?.parsed, deps, ac.signal);
+      } catch (e) {
+        state = { kind: "error", message: describeError(e) };
+      }
+      // A newer lookup replaced this one, or the plugin is shutting down: the answer is stale.
+      if (ac.signal.aborted || this.prRuns.get(folder.id)?.ac !== ac) return;
+      this.prState.set(folder.id, { state, at: Date.now() });
+      this.prRuns.delete(folder.id);
+      this.emit();
+    })();
+    this.prRuns.set(folder.id, { ac, done: run });
+    this.emit();
+    return run;
   }
 
   private emit(): void {
@@ -191,6 +261,7 @@ export class FolderStore {
     // Forget snapshots of folders that left the registry.
     const live = new Set(this.deps.registry.list().map((f) => f.id));
     for (const key of [...this.snapshots.keys()]) if (!live.has(key)) this.snapshots.delete(key);
+    for (const key of [...this.prState.keys()]) if (!live.has(key)) this.prState.delete(key);
     this.emit();
   }
 
@@ -281,6 +352,7 @@ export class FolderStore {
       this.setBusy(id, undefined);
     }
     await this.refresh(id);
+    void this.refreshPullRequests(id);
   }
 
   /** Fetches every folder, continuing past failures. */
@@ -327,6 +399,7 @@ export class FolderStore {
       this.aborts.delete(id);
       this.setBusy(id, undefined);
       await this.refresh(id);
+      void this.refreshPullRequests(id);
     }
   }
 
@@ -425,6 +498,8 @@ export class FolderStore {
   dispose(): void {
     this.stopAutoFetch();
     for (const ac of this.aborts.values()) ac.abort();
+    for (const run of this.prRuns.values()) run.ac.abort();
+    this.prRuns.clear();
     this.listeners.clear();
   }
 }

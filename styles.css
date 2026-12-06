@@ -41,7 +41,8 @@
 
 .gsf-change { min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--size-2-3); padding: var(--size-2-1) 0; }
 .gsf-change-letter { font-family: var(--font-monospace); width: 1.2em; text-align: center; color: var(--text-muted); }
-.gsf-file-btn { background: transparent; border: none; box-shadow: none; padding: 0 var(--size-2-2); text-align: left; cursor: pointer; color: var(--text-normal); word-break: break-all; min-width: 0; max-width: 100%; }
+.gsf-file-btn { background: transparent; border: none; box-shadow: none; padding: 0 var(--size-2-2); text-align: left; cursor: pointer; color: var(--text-normal); word-break: break-all; min-width: 0; max-width: 100%; height: auto; white-space: normal; overflow-wrap: anywhere; }
+.gsf-file-btn span { white-space: normal; overflow-wrap: anywhere; }
 .gsf-file-btn:hover { text-decoration: underline; }
 
 .gsf-diff-holder { flex-basis: 100%; min-width: 0; max-width: 100%; }

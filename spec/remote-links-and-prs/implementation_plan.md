@@ -70,7 +70,7 @@ None at this time. The one decision with an alternative, the minimum Obsidian ve
 ### Pull requests (opt-in)
 
 #### [MODIFY] `src/git/runner.ts`
-- [ ] **TASK-8:** Add `runTool(exe, args, options)`: the same process rules as Git calls (argument array, no shell, timeout, abort, process-tree kill, non-interactive environment, `NO_COLOR`, `GH_PROMPT_DISABLED`) for programs other than Git. Logged with a distinct target and the repository name redacted from the log line.
+- [x] **TASK-8:** Add `runTool(exe, args, options)`: the same process rules as Git calls (argument array, no shell, timeout, abort, process-tree kill, non-interactive environment, `NO_COLOR`, `GH_PROMPT_DISABLED`) for programs other than Git. Logged with a distinct target and the repository name redacted from the log line.
 
 #### [NEW] `src/core/prs.ts`, `src/core/http.ts`
 - [ ] **TASK-9:** `http.ts`: a small `httpsGetJson(url, { token?, timeoutMs, maxBytes, signal })` over Node's `https`: `https` only, one host, **no redirects followed** (a redirect is reported as an error), a size cap and a timeout, the token sent only as an `Authorization` header, and never included in any error message. Injectable so tests need no network.

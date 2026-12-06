@@ -6,6 +6,7 @@ import { GitRunner } from "../src/git/runner";
 import { CommandLog, redact } from "../src/git/log";
 import { RepoQueue } from "../src/git/queue";
 import { GitError, classifyStderr } from "../src/git/errors";
+import { makeRunner } from "./fixtures";
 
 let dir: string;
 let runner: GitRunner;
@@ -181,5 +182,59 @@ describe("redact", () => {
 
   it("masks the home directory", () => {
     expect(redact("/home/someone/x", { homePath: "/home/someone" })).toBe("~/x");
+  });
+});
+
+describe("runTool (TASK-8)", () => {
+  const node = process.execPath;
+  const run = (runner: ReturnType<typeof makeRunner>, script: string, options = {}) => runner.runTool(node, ["-e", script], options);
+
+  it("runs a program with an argument array and returns its output", async () => {
+    const r = await run(makeRunner(), "console.log('hello ' + process.argv.length)");
+    expect(r).toMatchObject({ code: 0, stdout: expect.stringContaining("hello") });
+  });
+
+  it("returns a non-zero exit instead of throwing", async () => {
+    const r = await run(makeRunner(), "console.error('nope'); process.exit(3)");
+    expect(r.code).toBe(3);
+    expect(r.stderr).toContain("nope");
+  });
+
+  it("does not use a shell, so metacharacters stay literal arguments", async () => {
+    const r = await makeRunner().runTool(node, ["-e", "console.log(process.argv[1])", "a b; echo INJECTED && true"]);
+    expect(r.stdout.trim()).toBe("a b; echo INJECTED && true");
+  });
+
+  it("can never wait for a prompt or colour its output", async () => {
+    const r = await run(makeRunner(), "console.log([process.env.GH_PROMPT_DISABLED, process.env.NO_COLOR, process.env.GIT_TERMINAL_PROMPT].join())");
+    expect(r.stdout.trim()).toBe("1,1,0");
+  });
+
+  it("reports a missing program as NotFound", async () => {
+    await expect(makeRunner().runTool("definitely-not-a-real-program-xyz", [])).rejects.toMatchObject({ name: "ToolError", kind: "NotFound" });
+  });
+
+  it("stops a program that runs too long", async () => {
+    await expect(run(makeRunner(), "setTimeout(() => {}, 20000)", { timeoutMs: 300 })).rejects.toMatchObject({ kind: "Timeout" });
+  });
+
+  it("stops a program when cancelled, and refuses to start if already cancelled", async () => {
+    const ac = new AbortController();
+    const p = run(makeRunner(), "setTimeout(() => {}, 20000)", { signal: ac.signal });
+    setTimeout(() => ac.abort(), 200);
+    await expect(p).rejects.toMatchObject({ kind: "Cancelled" });
+    await expect(run(makeRunner(), "1", { signal: ac.signal })).rejects.toMatchObject({ kind: "Cancelled" });
+  });
+
+  it("stops a program that floods its output", async () => {
+    await expect(run(makeRunner(), "process.stdout.write('x'.repeat(10 * 1024 * 1024)); setTimeout(() => {}, 20000)")).rejects.toMatchObject({ kind: "Overflow" });
+  });
+
+  it("logs the call as a tool call, with only the arguments the caller allows", async () => {
+    const runner = makeRunner();
+    await run(runner, "1", { logArgs: ["pr", "list", "--repo", "<repo>"] });
+    const entry = runner.log.forTarget("tool").at(-1);
+    expect(entry?.args).toEqual(["pr", "list", "--repo", "<repo>"]);
+    expect(runner.log.forTarget("nested")).toEqual([]);
   });
 });

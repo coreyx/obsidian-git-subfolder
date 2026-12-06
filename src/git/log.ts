@@ -5,7 +5,7 @@
  */
 
 /** Which repository a command acted on; used to audit parent-repository safety. */
-export type CommandTarget = "parent" | "nested" | "other";
+export type CommandTarget = "parent" | "nested" | "tool" | "other";
 
 /** One recorded invocation. `args` are redacted before storage. */
 export interface LogEntry {

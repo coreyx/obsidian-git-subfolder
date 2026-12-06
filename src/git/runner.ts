@@ -24,6 +24,31 @@ export interface RunOptions {
   env?: Record<string, string>;
 }
 
+/** Options for running a program other than Git, such as the GitHub CLI. */
+export interface ToolOptions {
+  cwd?: string;
+  /** Aborts the process and its children. */
+  signal?: AbortSignal;
+  /** Milliseconds before the process is killed. Default 30000. */
+  timeoutMs?: number;
+  /** What to record in the command log instead of `args`, so a repository name or token never reaches it. */
+  logArgs?: readonly string[];
+  /** Extra environment variables for this call. */
+  env?: Record<string, string>;
+}
+
+/** Why a tool could not give an answer. A non-zero exit is not one of these; the caller reads `code`. */
+export class ToolError extends Error {
+  /** @param kind `NotFound` when the program is missing, else `Timeout`, `Cancelled`, `Overflow` or `Unknown`. */
+  constructor(readonly kind: "NotFound" | "Timeout" | "Cancelled" | "Overflow" | "Unknown", message: string) {
+    super(message);
+    this.name = "ToolError";
+  }
+}
+
+/** Largest output a tool may produce before it is stopped (8 MiB). */
+const TOOL_MAX_BUFFER = 8 * 1024 * 1024;
+
 /** Result of a finished invocation. */
 export interface RunResult {
   stdout: string;
@@ -175,6 +200,84 @@ export class GitRunner {
       child.stdin?.on("error", () => undefined);
       if (options.stdin !== undefined) child.stdin?.write(options.stdin);
       child.stdin?.end();
+    });
+  }
+
+  /**
+   * Runs a program other than Git, with the same discipline as Git calls: an
+   * argument array and no shell, a timeout, cancellation that kills the whole
+   * process tree, and an environment that can never wait for a prompt.
+   * @returns the output and exit code. A non-zero exit is returned, not thrown.
+   * @throws ToolError when the program is missing, times out, is cancelled or floods its output.
+   */
+  async runTool(exe: string, args: readonly string[], options: ToolOptions = {}): Promise<RunResult> {
+    const started = Date.now();
+    if (options.signal?.aborted) throw new ToolError("Cancelled", "Cancelled.");
+    const env: NodeJS.ProcessEnv = {
+      ...(this.config.baseEnv ?? process.env),
+      // Tools such as gh must fail and explain rather than ask a question nobody can answer.
+      GH_PROMPT_DISABLED: "1",
+      GIT_TERMINAL_PROMPT: "0",
+      NO_COLOR: "1",
+      LC_ALL: "C",
+      ...options.env,
+    };
+    const record = (code: number | null): void =>
+      this.config.log.add({ time: started, target: "tool", args: options.logArgs ?? args, code, ms: Date.now() - started });
+
+    return await new Promise<RunResult>((resolve, reject) => {
+      let child: ChildProcess;
+      try {
+        child = spawn(exe, [...args], { cwd: options.cwd, env, windowsHide: true, detached: process.platform !== "win32", stdio: ["ignore", "pipe", "pipe"] });
+      } catch (e) {
+        reject(new ToolError("NotFound", String(e)));
+        return;
+      }
+      const out: Buffer[] = [];
+      const err: Buffer[] = [];
+      let size = 0;
+      let settled = false;
+      let abortKind: "Timeout" | "Cancelled" | "Overflow" | null = null;
+      const finish = (fn: () => void): void => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        options.signal?.removeEventListener("abort", onAbort);
+        fn();
+      };
+      const onAbort = (): void => {
+        abortKind = "Cancelled";
+        void killTree(child);
+      };
+      options.signal?.addEventListener("abort", onAbort, { once: true });
+      const timer = setTimeout(() => {
+        abortKind = "Timeout";
+        void killTree(child);
+      }, options.timeoutMs ?? 30000);
+      const collect = (bucket: Buffer[]) => (chunk: Buffer) => {
+        size += chunk.length;
+        if (size > TOOL_MAX_BUFFER) {
+          abortKind = "Overflow";
+          void killTree(child);
+          return;
+        }
+        bucket.push(chunk);
+      };
+      child.stdout?.on("data", collect(out));
+      child.stderr?.on("data", collect(err));
+      child.on("error", (e: NodeJS.ErrnoException) => {
+        finish(() => {
+          record(null);
+          reject(new ToolError(e.code === "ENOENT" ? "NotFound" : "Unknown", e.code === "ENOENT" ? "The program was not found." : e.message));
+        });
+      });
+      child.on("close", (code) => {
+        finish(() => {
+          record(code);
+          if (abortKind) reject(new ToolError(abortKind, abortKind === "Overflow" ? "The program produced more output than the plugin can handle." : abortKind === "Timeout" ? "The program took too long." : "Cancelled."));
+          else resolve({ stdout: Buffer.concat(out).toString("utf8"), stderr: Buffer.concat(err).toString("utf8"), code: code ?? -1 });
+        });
+      });
     });
   }
 

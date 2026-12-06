@@ -56,7 +56,7 @@ A TypeScript plugin skeleton builds, and every Git call goes through one guarded
 
 Environment and folder classification are correct, folders can be registered, and obsidian-git is detected read-only.
 
-- [ ] **TASK-6: Environment detection**
+- [x] **TASK-6: Environment detection**
   - **Associated Acceptance Criteria**: `1.3`, `1.4`
   - **Concrete Steps**:
     1. Implement `core/paths.ts` (vault absolute path, repo root, vault offset, forward-slash normalization).

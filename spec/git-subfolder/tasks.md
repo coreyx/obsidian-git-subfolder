@@ -30,7 +30,7 @@ A TypeScript plugin skeleton builds, and every Git call goes through one guarded
     3. Implement `git/errors.ts` with the `GitError` kinds from D15 and the stderr classification.
     4. Unit-test each against a real `git`, including an argument with spaces and a non-ASCII character, and a cancelled long command.
 
-- [ ] **TASK-3: Output parsers**
+- [x] **TASK-3: Output parsers**
   - **Associated Acceptance Criteria**: none (infrastructure; exercised by the status, sync and detection criteria)
   - **Concrete Steps**:
     1. Implement pure parsers in `git/parse.ts` for `status --porcelain=v2 --branch -z`, `rev-list --left-right --count`, `submodule status`, `.gitmodules` config lines, `log` with a custom format, and `diff --name-status -z`.

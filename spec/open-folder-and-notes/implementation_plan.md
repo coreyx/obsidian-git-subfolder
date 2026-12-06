@@ -23,7 +23,7 @@ None at this time.
 ### Core
 
 #### [NEW] `src/core/openTargets.ts`
-- [ ] **TASK-1:** Add `folderAbsPath(vaultAbs, folderPath)` (joins and refuses anything that escapes the vault) and `noteVaultPath(snap, change)` returning the vault-relative path of a changed file, or `undefined` unless it is a Markdown file that is not deleted and is inside the folder. Cover with unit tests in `tests/openTargets.test.ts`, including independent, submodule and subtree path mapping, deleted and renamed files, non-Markdown files and `..` paths.
+- [x] **TASK-1:** Add `folderAbsPath(vaultAbs, folderPath)` (joins and refuses anything that escapes the vault) and `noteVaultPath(snap, change)` returning the vault-relative path of a changed file, or `undefined` unless it is a Markdown file that is not deleted and is inside the folder. Cover with unit tests in `tests/openTargets.test.ts`, including independent, submodule and subtree path mapping, deleted and renamed files, non-Markdown files and `..` paths.
 
 ### View
 

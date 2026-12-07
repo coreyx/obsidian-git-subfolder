@@ -4,6 +4,8 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+## [0.1.0-beta.7] - 2026-12-06
+
 ### Added
 - Include only part of a repository: the setup wizard can clone a remote so only chosen folders and files are written into the vault (using Git's sparse checkout), with the SpecDevShip folders optionally included, an option to skip downloading other files' contents, and "Change included folders…" to adjust later. Incoming, latest commits and the link check look only at what is included.
 

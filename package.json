@@ -1,6 +1,6 @@
 {
   "name": "git-subfolder",
-  "version": "0.1.0-beta.6",
+  "version": "0.1.0-beta.7",
   "description": "Manage vault folders that are their own Git repositories (independent, submodule or subtree) and sync them with a remote.",
   "private": true,
   "license": "MIT",

@@ -4,6 +4,7 @@ import { DEFAULT_SETTINGS, normalizeSettings, type PluginSettings } from "./sett
 import { Actions, type Openers } from "./ui/actions";
 import { LinkWatcher } from "./ui/links";
 import { OutboundMonitor } from "./ui/outbound";
+import { FolderSwitcher } from "./ui/switcher";
 import { FolderPicker } from "./ui/folderPicker";
 import { GitSubfolderSettingTab } from "./ui/settingsTab";
 import { statusBarText } from "./ui/statusBar";
@@ -146,6 +147,11 @@ export default class GitSubfolderPlugin extends Plugin implements Openers {
     });
     cmd("refresh", "Refresh the status of all folders", () => this.core.store.refresh());
     cmd("copy-diagnostics", "Copy diagnostics", async () => { await navigator.clipboard.writeText(this.core.diagnostics()); new Notice("Diagnostics copied."); });
+    cmd("switch-folder", "Switch folder…", async () => {
+      const snaps = this.core.store.all();
+      if (snaps.length === 0) { this.openSetup(); return; }
+      new FolderSwitcher(this.app, snaps, (s) => { this.actions.lastSelected = s.id; void this.openView(); }).open();
+    });
     cmd("choose-folder", "Select a folder to work on…", async () => {
       const all = this.core.registry.list();
       if (all.length === 0) { this.openSetup(); return; }

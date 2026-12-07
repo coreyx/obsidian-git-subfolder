@@ -95,3 +95,11 @@
 .gsf-result-done { color: var(--text-success, var(--color-green)); }
 .gsf-result-failed { color: var(--text-error, var(--color-red)); }
 .gsf-wizard-nav { display: flex; justify-content: flex-end; gap: var(--size-2-3); margin-top: var(--size-4-4); }
+
+/* Folder switcher */
+.gsf-switcher-note { color: var(--text-muted); font-size: var(--font-ui-smaller); }
+.gsf-attn { display: inline-block; width: 1.2em; text-align: center; font-weight: var(--font-semibold); }
+.gsf-attn-0 { color: var(--text-error, var(--color-red)); }
+.gsf-attn-1 { color: var(--text-warning, var(--color-orange)); }
+.gsf-attn-2 { color: var(--interactive-accent); }
+.gsf-attn-3, .gsf-attn-4 { color: var(--text-muted); }

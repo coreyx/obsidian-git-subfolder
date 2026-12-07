@@ -1,5 +1,6 @@
 import { ItemView, Menu, Notice, setIcon, type WorkspaceLeaf } from "obsidian";
 import type { Core } from "../app";
+import { attentionOf, byAttention } from "../core/attention";
 import type { FolderSnapshot } from "../core/store";
 import { latestRows } from "../core/latest";
 import { folderNotePath, noteVaultPath } from "../core/openTargets";
@@ -109,8 +110,10 @@ export class GitSubfolderView extends ItemView {
     const all = this.core.store.all();
     if (all.length > 0) {
       const select = head.createEl("select", { cls: "dropdown gsf-folder-select", attr: { "aria-label": "Folder" } });
-      for (const s of all) {
-        const opt = select.createEl("option", { text: s.folder.path, value: s.id });
+      for (const s of byAttention(all)) {
+        const a = attentionOf(s);
+        const opt = select.createEl("option", { text: `${a.marker} ${s.folder.path}`, value: s.id });
+        opt.title = a.text;
         if (s.id === snap?.id) opt.selected = true;
       }
       select.addEventListener("change", () => this.select(select.value));

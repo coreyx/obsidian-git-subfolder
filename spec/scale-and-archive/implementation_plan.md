@@ -39,7 +39,7 @@ None at this time beyond the assumptions above.
 - [x] **TASK-4:** Auto-fetch runs three folders at a time, at most two per server, starts each after a small random delay, does not start a round while the previous one is still running, and fetches the least recently fetched first. A round's notifications and safe auto-pulls are unchanged.
 
 #### [NEW] `src/ui/switcher.ts` and [MODIFY] `src/ui/view.ts`
-- [ ] **TASK-5:** A "Switch folder…" command (fuzzy search over folder paths, each row showing its state and counts) and a state marker on each entry of the folder dropdown, with folders that need attention first.
+- [x] **TASK-5:** A "Switch folder…" command (fuzzy search over folder paths, each row showing its state and counts) and a state marker on each entry of the folder dropdown, with folders that need attention first.
 
 #### [NEW] `tests/scale.test.ts`
 - [ ] **TASK-6:** A benchmark, run only with `BENCH=1`, that creates 50 and 200 real repositories and records refresh time, fetch-round time and the most Git processes running at once, before and after. Normal test runs include a smaller test that proves the limit holds (never more than the limit at once) and that an edit refreshes one folder.

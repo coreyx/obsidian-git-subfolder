@@ -4,6 +4,9 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Fixed
+- "Open in terminal" did nothing on Windows: the terminal was started with no input attached and closed at once. It now opens in its own window.
+
 ## [0.1.0-beta.7] - 2026-12-06
 
 ### Added

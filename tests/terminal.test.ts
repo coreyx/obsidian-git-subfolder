@@ -9,15 +9,16 @@ afterEach(() => sb?.cleanup());
 const has = (...names: string[]) => (p: string) => names.includes(p);
 
 describe("terminalCommand", () => {
-  it("uses the user's program as typed, with no arguments, on every platform", () => {
-    for (const platform of ["win32", "darwin", "linux"] as const) {
-      expect(terminalCommand(platform, "  C:\Tools\term.exe ", has())).toEqual({ program: "C:\Tools\term.exe", args: [] });
+  it("uses the user's program as typed, with no arguments, on macOS and Linux", () => {
+    for (const platform of ["darwin", "linux"] as const) {
+      expect(terminalCommand(platform, "  /opt/term ", has())).toEqual({ program: "/opt/term", args: [] });
     }
   });
 
-  it("prefers Windows Terminal and falls back to PowerShell", () => {
-    expect(terminalCommand("win32", "", has("wt.exe"))).toEqual({ program: "wt.exe", args: [] });
-    expect(terminalCommand("win32", "", has())).toEqual({ program: "powershell.exe", args: ["-NoExit"] });
+  it("starts every Windows terminal through `start`, so a console program gets its own window", () => {
+    expect(terminalCommand("win32", "  C:\Tools\term.exe ", has())).toEqual({ program: "cmd.exe", args: ["/d", "/c", "start", "", "C:\Tools\term.exe"] });
+    expect(terminalCommand("win32", "", has("wt.exe"))).toEqual({ program: "cmd.exe", args: ["/d", "/c", "start", "", "wt.exe", "-d", "."] });
+    expect(terminalCommand("win32", "", has())).toEqual({ program: "cmd.exe", args: ["/d", "/c", "start", "", "powershell.exe", "-NoExit"] });
   });
 
   it("opens Terminal on macOS in the working directory", () => {

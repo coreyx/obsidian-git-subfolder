@@ -25,11 +25,16 @@ const LINUX_TERMINALS = ["x-terminal-emulator", "gnome-terminal", "konsole", "xt
  */
 export function terminalCommand(platform: NodeJS.Platform, custom: string, exists: (program: string) => boolean): TerminalCommand | undefined {
   const own = custom.trim();
-  if (own) return { program: own, args: [] };
   if (platform === "win32") {
-    if (exists("wt.exe")) return { program: "wt.exe", args: [] };
-    return { program: "powershell.exe", args: ["-NoExit"] };
+    // The caller starts programs with no input attached, and a console program such as PowerShell
+    // exits at once without it. `start` gives the program its own console window instead. The
+    // empty "" is the window title that `start` expects before a program name.
+    if (own) return { program: "cmd.exe", args: ["/d", "/c", "start", "", own] };
+    // `-d .` is relative to the working directory, which the caller sets to the folder.
+    if (exists("wt.exe")) return { program: "cmd.exe", args: ["/d", "/c", "start", "", "wt.exe", "-d", "."] };
+    return { program: "cmd.exe", args: ["/d", "/c", "start", "", "powershell.exe", "-NoExit"] };
   }
+  if (own) return { program: own, args: [] };
   // `open` hands "." to Terminal; with the working directory set to the folder, that is the folder.
   if (platform === "darwin") return { program: "open", args: ["-a", "Terminal", "."] };
   const found = LINUX_TERMINALS.find(exists);

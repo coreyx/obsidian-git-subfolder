@@ -4,7 +4,7 @@ import { redact } from "../git/log";
 import type { RepoQueue } from "../git/queue";
 import type { GitRunner } from "../git/runner";
 import type { ManagedFolder, PluginSettings } from "../settings";
-import { parseRemote, type ParsedRemote } from "./remoteLinks";
+import { hostOfRemote, parseRemote, type ParsedRemote } from "./remoteLinks";
 import { classifyFolder, type FolderState } from "./classify";
 import type { EnvState } from "./detect";
 import { absFromVault, repoRel, type PathModel } from "./paths";
@@ -81,6 +81,18 @@ export interface StoreDeps {
   lockWaitMs?: number;
   /** How to look up pull requests. Without it the pull request list is never filled in. */
   pullRequests?: PullRequestDeps;
+  /** Longest random pause before each fetch of an automatic round, in milliseconds. Default 400. */
+  fetchJitterMs?: number;
+}
+
+/** How a round of fetches is spread out, so a long list of folders does not hammer a server. */
+export interface FetchPlan {
+  /** Folders fetched at the same time. */
+  parallel: number;
+  /** Folders fetched at the same time from one server. */
+  perHost: number;
+  /** Longest random pause before each fetch, in milliseconds. */
+  jitterMs: number;
 }
 
 /** Files a pull moved or removed inside a folder, as vault paths. */
@@ -136,6 +148,9 @@ export class FolderStore {
   private listeners = new Set<() => void>();
   private aborts = new Map<string, AbortController>();
   private notified = new Map<string, number>();
+  /** When each folder was last fetched, so the longest-waiting go first. */
+  private fetchedAt = new Map<string, number>();
+  private roundRunning = false;
   private timer: unknown;
   /** Set by the interface; called around every pull. */
   pullHooks?: PullHooks;
@@ -443,16 +458,43 @@ export class FolderStore {
     void this.refreshPullRequests(id);
   }
 
-  /** Fetches every folder, continuing past failures. */
-  async fetchAll(): Promise<void> {
-    for (const f of this.deps.registry.list()) {
-      try {
-        await this.fetch(f.id);
-      } catch (e) {
-        const s = this.snapshots.get(f.id);
-        if (s) s.error = describeError(e);
+  /**
+   * Fetches every folder, continuing past failures. The folder fetched longest ago goes first,
+   * a few run at once, and no more than `perHost` hit the same server together.
+   */
+  async fetchAll(plan: FetchPlan = { parallel: 3, perHost: 2, jitterMs: 0 }): Promise<void> {
+    const pending = this.deps.registry.list()
+      .map((f) => ({ id: f.id, host: hostOfRemote(this.snapshots.get(f.id)?.links?.url ?? "") ?? `local:${f.id}` }))
+      .sort((a, b) => (this.fetchedAt.get(a.id) ?? 0) - (this.fetchedAt.get(b.id) ?? 0));
+    const perHost = new Map<string, number>();
+    let wake: (() => void) | undefined;
+    const worker = async (): Promise<void> => {
+      for (;;) {
+        const at = pending.findIndex((p) => (perHost.get(p.host) ?? 0) < plan.perHost);
+        if (pending.length === 0) return;
+        if (at < 0) {
+          // Every waiting folder's server is at its limit: wait for a running fetch to finish.
+          await new Promise<void>((r) => { const prev = wake; wake = () => { prev?.(); r(); }; });
+          continue;
+        }
+        const [item] = pending.splice(at, 1);
+        perHost.set(item!.host, (perHost.get(item!.host) ?? 0) + 1);
+        try {
+          if (plan.jitterMs > 0) await new Promise((r) => setTimeout(r, Math.random() * plan.jitterMs));
+          await this.fetch(item!.id);
+        } catch (e) {
+          const s = this.snapshots.get(item!.id);
+          if (s) s.error = describeError(e);
+        } finally {
+          this.fetchedAt.set(item!.id, Date.now());
+          perHost.set(item!.host, (perHost.get(item!.host) ?? 1) - 1);
+          const w = wake;
+          wake = undefined;
+          w?.();
+        }
       }
-    }
+    };
+    await Promise.all(Array.from({ length: Math.max(1, plan.parallel) }, worker));
     this.emit();
   }
 
@@ -535,7 +577,14 @@ export class FolderStore {
    * (REQ-14.0.5, 14.0.6, 14.0.9).
    */
   async autoFetchTick(): Promise<void> {
-    await this.fetchAll();
+    // A round that takes longer than the interval must not be started again on top of itself.
+    if (this.roundRunning) return;
+    this.roundRunning = true;
+    try {
+      await this.fetchAll({ parallel: 3, perHost: 2, jitterMs: this.deps.fetchJitterMs ?? 400 });
+    } finally {
+      this.roundRunning = false;
+    }
     for (const snap of this.all()) {
       const last = this.notified.get(snap.id) ?? 0;
       if (snap.behind > last) {

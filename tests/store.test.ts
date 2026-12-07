@@ -32,7 +32,7 @@ async function vaultWith(names: string[], overrides: Partial<PluginSettings> = {
   const env: EnvState = await detectEnvironment({ runner, vaultAbs: vault });
   const incoming: FolderSnapshot[] = [];
   const store = new FolderStore({
-    runner, queue: new RepoQueue(), getEnv: () => env, settings, registry, lockWaitMs: 20,
+    runner, queue: new RepoQueue(), getEnv: () => env, settings, registry, lockWaitMs: 20, fetchJitterMs: 0,
     onIncoming: (s) => incoming.push(s),
     scheduler: { setInterval: () => 1, clearInterval: () => undefined },
     ...extra,
@@ -595,5 +595,56 @@ describe("refreshing only some folders (scale-and-archive TASK-2, TASK-3)", () =
     expect(await v.store.refreshStale(0, 1, Date.now() + 1000)).toBe(1);
     expect(at(oldest)).toBeGreaterThan(stamp);
     expect(await v.store.refreshStale(0, 10, Date.now() + 1000)).toBe(3);
+  });
+});
+
+describe("spreading out fetches (scale-and-archive TASK-4)", () => {
+  /** Replaces `fetch` with a slow stand-in that records how many run together, and in what order they start. */
+  function spy(v: Awaited<ReturnType<typeof vaultWith>>, hostOf: (id: string) => string) {
+    const state = { now: 0, peak: 0, perHostPeak: new Map<string, number>(), perHost: new Map<string, number>(), order: [] as string[] };
+    for (const f of Object.values(v.folders)) {
+      (v.store as unknown as { snapshots: Map<string, { links?: unknown }> }).snapshots.get(f.id)!.links = { url: `https://${hostOf(f.id)}/o/r.git` };
+    }
+    v.store.fetch = async (id: string) => {
+      const h = hostOf(id);
+      state.order.push(id);
+      state.peak = Math.max(state.peak, ++state.now);
+      state.perHost.set(h, (state.perHost.get(h) ?? 0) + 1);
+      state.perHostPeak.set(h, Math.max(state.perHostPeak.get(h) ?? 0, state.perHost.get(h)!));
+      await new Promise((r) => setTimeout(r, 15));
+      state.now--;
+      state.perHost.set(h, state.perHost.get(h)! - 1);
+    };
+    return state;
+  }
+  const names = ["a", "b", "c", "d", "e", "f", "g", "h"];
+
+  it("fetches a few folders at a time and no more than two from one server", async () => {
+    const v = await vaultWith(names);
+    const hosts = new Map(names.map((n, i) => [v.folders[n]!.id, i < 6 ? "git.example.com" : "other.example.net"]));
+    const s = spy(v, (id) => hosts.get(id)!);
+    await v.store.fetchAll();
+    expect(s.order).toHaveLength(8);
+    expect(s.peak).toBeLessThanOrEqual(3);
+    expect(s.perHostPeak.get("git.example.com")).toBeLessThanOrEqual(2);
+  });
+
+  it("fetches the folder fetched longest ago first", async () => {
+    const v = await vaultWith(["a", "b", "c"]);
+    const s = spy(v, (id) => id);
+    await v.store.fetchAll({ parallel: 1, perHost: 1, jitterMs: 0 });
+    const first = [...s.order];
+    s.order.length = 0;
+    // Pretend the middle folder was fetched a long time ago and the others just now.
+    (v.store as unknown as { fetchedAt: Map<string, number> }).fetchedAt.set(first[1]!, 1);
+    await v.store.fetchAll({ parallel: 1, perHost: 1, jitterMs: 0 });
+    expect(s.order[0]).toBe(first[1]);
+  });
+
+  it("does not start an automatic round while the previous one is still running", async () => {
+    const v = await vaultWith(["a", "b"]);
+    const s = spy(v, (id) => id);
+    await Promise.all([v.store.autoFetchTick(), v.store.autoFetchTick()]);
+    expect(s.order).toHaveLength(2);
   });
 });

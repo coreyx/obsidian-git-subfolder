@@ -36,7 +36,7 @@ None at this time beyond the assumptions above.
 #### [MODIFY] `src/main.ts`, `src/core/store.ts`
 - [x] **TASK-2:** Refresh only the folder that changed. A create, modify, delete or rename event refreshes `registry.containing(path)`, debounced per folder, instead of every folder.
 - [x] **TASK-3:** The slow timer refreshes folders one batch at a time, the least recently read first, skipping any read within the last interval, instead of all at once.
-- [ ] **TASK-4:** Auto-fetch runs three folders at a time, at most two per server, starts each after a small random delay, does not start a round while the previous one is still running, and fetches the least recently fetched first. A round's notifications and safe auto-pulls are unchanged.
+- [x] **TASK-4:** Auto-fetch runs three folders at a time, at most two per server, starts each after a small random delay, does not start a round while the previous one is still running, and fetches the least recently fetched first. A round's notifications and safe auto-pulls are unchanged.
 
 #### [NEW] `src/ui/switcher.ts` and [MODIFY] `src/ui/view.ts`
 - [ ] **TASK-5:** A "Switch folder…" command (fuzzy search over folder paths, each row showing its state and counts) and a state marker on each entry of the folder dropdown, with folders that need attention first.

@@ -103,3 +103,8 @@
 .gsf-attn-1 { color: var(--text-warning, var(--color-orange)); }
 .gsf-attn-2 { color: var(--interactive-accent); }
 .gsf-attn-3, .gsf-attn-4 { color: var(--text-muted); }
+
+/* Archived projects */
+.gsf-archived summary { cursor: pointer; font-weight: var(--font-semibold); }
+.gsf-archived-row { display: flex; align-items: center; gap: var(--size-2-3); padding: var(--size-2-2) 0; flex-wrap: wrap; }
+.gsf-archived-path { font-weight: var(--font-medium); }

@@ -1,5 +1,5 @@
 import type { ArchivedProject, PluginSettings } from "../settings";
-import { branchUrlFor, commitUrlFor, parseRemote, pullsListUrlFor, remoteUrlFor, siteName } from "./remoteLinks";
+import { branchUrlFor, commitUrlFor, hostOfRemote, parseRemote, pullsListUrlFor, remoteUrlFor, siteName } from "./remoteLinks";
 
 /** Lines that fence off the part of the note the plugin owns. Anything outside them is the user's. */
 export const ARCHIVE_START = "<!-- git-subfolder:archive:start -->";
@@ -24,7 +24,9 @@ export function renderArchiveNote(rec: ArchivedProject, settings: Pick<PluginSet
   const parsed = rec.remoteUrl ? parseRemote(rec.remoteUrl, settings) : undefined;
   const lines: string[] = [ARCHIVE_START, `This project was archived on ${rec.archivedAt.slice(0, 10)}.${rec.removed ? " Its files are not in this vault." : " Its files are still in this folder, but the plugin no longer manages them."}`, ""];
   if (rec.remoteUrl) {
-    lines.push(`- **Remote:** ${parsed ? link(`${siteName(parsed)}: ${parsed.path}`, remoteUrlFor(parsed)) : plain(rec.remoteUrl)}`);
+    // An address that is not on a server (a folder on this computer) is not written out: it is a local path.
+    const shown = parsed ? link(`${siteName(parsed)}: ${parsed.path}`, remoteUrlFor(parsed)) : hostOfRemote(rec.remoteUrl) ? plain(rec.remoteUrl) : "a repository on this computer";
+    lines.push(`- **Remote:** ${shown}`);
     if (rec.branch) lines.push(`- **Branch:** ${link(rec.branch, parsed ? branchUrlFor(parsed, rec.branch) : undefined)}`);
     if (rec.last) {
       const when = rec.last.time > 0 ? ` (${new Date(rec.last.time * 1000).toISOString().slice(0, 10)})` : "";

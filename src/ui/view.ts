@@ -5,7 +5,7 @@ import type { FolderSnapshot } from "../core/store";
 import { latestRows } from "../core/latest";
 import { folderNotePath, noteVaultPath } from "../core/openTargets";
 import { describePullRequestState } from "../core/prs";
-import { branchUrlFor, hostOfRemote, remoteBranchOf, remoteUrlFor, siteName } from "../core/remoteLinks";
+import { branchUrlFor, hostOfRemote, parseRemote, remoteBranchOf, remoteUrlFor, siteName } from "../core/remoteLinks";
 import type { HostKind } from "../settings";
 import { UnpushedPointerError } from "../core/submodule";
 import type { StatusChange } from "../git/parse";
@@ -28,6 +28,8 @@ export const VIEW_TYPE = "git-subfolder-view";
  */
 export class GitSubfolderView extends ItemView {
   private selectedId: string | undefined;
+  /** Whether the Archived section is unfolded, kept across redraws. */
+  private archivedOpen = false;
   private commitText = "";
   private commitTouched = false;
   private openDiffs = new Set<string>();
@@ -95,8 +97,13 @@ export class GitSubfolderView extends ItemView {
     this.selectedId = snap?.id;
     this.renderHeader(el, snap);
     this.renderEnvBanners(el);
-    if (!snap) return this.renderEmpty(el);
+    if (!snap) {
+      this.renderEmpty(el);
+      this.renderArchived(el);
+      return;
+    }
     this.renderFolder(el, snap);
+    this.renderArchived(el);
 
     if (hadFocus) {
       const box = el.querySelector<HTMLTextAreaElement>("textarea.gsf-commit-text");
@@ -154,6 +161,7 @@ export class GitSubfolderView extends ItemView {
     if (snap) {
       menu.addItem((i) => i.setTitle("Show folder in system explorer").setIcon("folder-open").onClick(() => void this.actions.showFolder(snap)));
       menu.addItem((i) => i.setTitle("Open in terminal").setIcon("terminal").onClick(() => this.actions.openTerminal(snap)));
+      menu.addItem((i) => i.setTitle("Archive…").setIcon("archive").onClick(() => this.actions.archive(snap)));
       menu.addItem((i) => i.setTitle("Finish, or stop managing, this folder…").setIcon("flag").onClick(() => this.actions.open.openFinish(snap.id)));
       const svc = this.core.store.services(snap.folder, snap.state);
       if (snap.sparse) menu.addItem((i) => i.setTitle("Change included folders…").setIcon("list-filter").onClick(() => void this.actions.changeIncluded(snap)));
@@ -184,6 +192,24 @@ export class GitSubfolderView extends ItemView {
       banner(area, "info", `Found ${this.core.discovered.length} submodule(s) in your vault that Git Subfolder is not managing yet: ${list}.`, [{ text: "Add them", icon: "plus", primary: true, onClick: () => this.actions.attempt(async () => { await this.core.adoptDiscovered(); }) }]);
     }
     for (const n of this.core.notices()) banner(area, n.severity === "warning" ? "warning" : "info", n.message);
+  }
+
+  /** The "Archived" list: projects put away, each with its remote links and a way back. Folded away until opened. */
+  private renderArchived(el: HTMLElement): void {
+    const list = this.core.host.settings.archived;
+    if (list.length === 0) return;
+    const section = el.createEl("details", { cls: "gsf-card gsf-archived" });
+    section.open = this.archivedOpen;
+    section.addEventListener("toggle", () => { this.archivedOpen = section.open; });
+    section.createEl("summary", { text: `Archived (${list.length})` });
+    for (const rec of list) {
+      const row = section.createDiv({ cls: "gsf-archived-row" });
+      row.createSpan({ cls: "gsf-archived-path", text: rec.folder.path });
+      row.createSpan({ cls: "gsf-dim", text: rec.removed ? " files removed" : " files kept" });
+      const parsed = rec.remoteUrl ? parseRemote(rec.remoteUrl, this.core.host.settings) : undefined;
+      if (parsed) externalLink(row, { text: siteName(parsed), href: remoteUrlFor(parsed), label: `Open ${rec.folder.path} on ${siteName(parsed)}` });
+      button(row, { icon: "archive-restore", label: `Restore ${rec.folder.path}`, onClick: () => void this.actions.restore(rec) });
+    }
   }
 
   private renderEmpty(el: HTMLElement): void {

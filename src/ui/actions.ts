@@ -9,6 +9,9 @@ import { splitSparse } from "../core/sparse";
 import { onPath, terminalCommand } from "../core/terminal";
 import { GitError } from "../git/errors";
 import { SparseEditModal } from "./sparseEdit";
+import { ArchiveModal } from "./archiveDialog";
+import { archiveCheck, archiveProject, restoreProject } from "../core/archiveProject";
+import type { ArchivedProject } from "../settings";
 
 /** Things the interface can open; implemented by the plugin so views stay decoupled from wizards. */
 export interface Openers {
@@ -39,6 +42,29 @@ export class Actions {
     // openPath reports a failure as text instead of throwing.
     const problem = await shell.openPath(abs);
     if (problem) new Notice(`Could not open the folder: ${problem}`, 8000);
+  }
+
+  /** Asks how to put a folder away, then does it. */
+  archive(snap: FolderSnapshot): void {
+    new ArchiveModal(this.app, snap.folder.path, archiveCheck(this.core, snap), async (remove) => {
+      try {
+        await archiveProject(this.core, snap, remove);
+        new Notice(remove ? `Archived ${snap.folder.path}. Its files are in the backup folder, and a note with its links is in the vault.` : `Archived ${snap.folder.path}. Its files stay where they are.`, 8000);
+      } catch (e) {
+        new Notice(describeError(e), 10000);
+      }
+    }).open();
+  }
+
+  /** Brings an archived project back and says how it went. */
+  async restore(rec: ArchivedProject): Promise<void> {
+    new Notice(rec.removed ? `Restoring ${rec.folder.path}…` : `Restoring ${rec.folder.path}`);
+    try {
+      await restoreProject(this.core, rec);
+      new Notice(`Restored ${rec.folder.path}.`);
+    } catch (e) {
+      new Notice(describeError(e), 10000);
+    }
   }
 
   /** Opens the editor for which folders and files a partial folder includes, and applies the change. */

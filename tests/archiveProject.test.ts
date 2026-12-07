@@ -168,3 +168,42 @@ describe("archiveProject and restoreProject (TASK-8)", () => {
     expect(v.settings.archived).toHaveLength(1);
   });
 });
+
+describe("keeping notes and diagnostics current (TASK-11)", () => {
+  it("rewrites a stale generated section, keeps the user's text, and does nothing when it is current", async () => {
+    const { refreshArchiveNotes } = await import("../src/core/archiveProject");
+    const { applyArchiveNote, renderArchiveNote } = await import("../src/core/archiveNote");
+    const v = await vaultWithFolder();
+    const rec = { folder: { id: "old", path: "Gone/Thing", mode: "independent" as const }, removed: true, archivedAt: "2026-01-01T00:00:00.000Z", remoteUrl: "https://git.example.org/me/thing.git", branch: "main" };
+    v.settings.archived.push(rec);
+    const file = join(v.vault, "Gone", "Thing", "Thing.md");
+    // Written while the server was unknown, so there are no links yet.
+    write(file, "My own words.\n\n" + applyArchiveNote(undefined, renderArchiveNote(rec, { customHosts: [] }), "Thing"));
+    expect(readFileSync(file, "utf8")).not.toContain("](https://git.example.org");
+    v.settings.customHosts.push({ host: "git.example.org", kind: "forgejo" });
+    expect(await refreshArchiveNotes(v.c)).toBe(1);
+    const text = readFileSync(file, "utf8");
+    expect(text).toContain("](https://git.example.org/me/thing)");
+    expect(text).toContain("My own words.");
+    expect(await refreshArchiveNotes(v.c)).toBe(0);
+  });
+
+  it("does not recreate a note the user deleted, and ignores projects whose files were kept", async () => {
+    const { refreshArchiveNotes } = await import("../src/core/archiveProject");
+    const v = await vaultWithFolder();
+    v.settings.archived.push({ folder: { id: "a", path: "Nope", mode: "independent" }, removed: true, archivedAt: "2026-01-01T00:00:00.000Z" });
+    v.settings.archived.push({ folder: { id: "b", path: "Kept", mode: "independent" }, removed: false, archivedAt: "2026-01-01T00:00:00.000Z" });
+    expect(await refreshArchiveNotes(v.c)).toBe(0);
+    expect(existsSync(join(v.vault, "Nope"))).toBe(false);
+  });
+
+  it("counts archived projects in the diagnostics without naming them", async () => {
+    const v = await vaultWithFolder();
+    v.settings.archived.push({ folder: { id: "a", path: "Secret Client/Project", mode: "independent" }, removed: true, archivedAt: "2026-01-01T00:00:00.000Z" });
+    v.settings.archived.push({ folder: { id: "b", path: "Other", mode: "independent" }, removed: false, archivedAt: "2026-01-01T00:00:00.000Z" });
+    const text = v.c.diagnostics();
+    expect(text).toContain("Archived projects: 2 (1 with files removed)");
+    expect(text).toContain("Parallel Git commands: 6");
+    expect(text).not.toContain("Secret Client");
+  });
+});

@@ -54,8 +54,8 @@ None at this time beyond the assumptions above.
 - [x] **TASK-9:** `renderArchiveNote` builds the marked section: the remote and branch as links, the last commit, a link to open pull requests where the host has them, the archive date and how to restore. `applyArchiveNote(existing, section)` replaces only the marked section and leaves the rest of the note as written.
 
 #### [MODIFY] `src/ui/view.ts`, `src/ui/actions.ts`, `src/main.ts`
-- [ ] **TASK-10:** "Archive…" in the "…" menu opens a dialog that asks keep-or-remove (remove only when allowed, with the preflight problems shown), then confirms. An "Archived (N)" section lists archived projects with their remote links and "Restore". Archived folders are skipped by refresh, fetch, Sync all, the link monitors and the status bar. A "Restore archived project…" command is added.
-- [ ] **TASK-11:** Archived records and stub notes survive a restart; a stub note is refreshed when the remote's address changes in settings or on restore; diagnostics counts archived projects.
+- [x] **TASK-10:** "Archive…" in the "…" menu opens a dialog that asks keep-or-remove (remove only when allowed, with the preflight problems shown), then confirms. An "Archived (N)" section lists archived projects with their remote links and "Restore". Archived folders are skipped by refresh, fetch, Sync all, the link monitors and the status bar. A "Restore archived project…" command is added.
+- [x] **TASK-11:** Archived records and stub notes survive a restart; a stub note is refreshed when the remote's address changes in settings or on restore; diagnostics counts archived projects.
 
 #### [MODIFY] `README.md`, `docs/`, `CHANGELOG.md`
 - [ ] **TASK-12:** Document the 50-folder target, the parallel-commands setting, archiving, restoring and the stub note; add the walkthrough.

@@ -38,6 +38,8 @@ export function buildDiagnostics(input: DiagnosticsInput): string {
     // Server names are left out on purpose: a report may be pasted somewhere public.
     ...settings.customHosts.map((h, i) => `Server ${i + 1}: ${h.kind}${h.kind === "forgejo" ? `, token ${h.tokenSecretId && input.secretIsSet?.(h.tokenSecretId) ? "set" : "not set"}` : ""}`),
     `Link check after a pull: ${settings.checkLinksAfterPull ? "on" : "off"}${input.linkCounts ? `; last result: ${input.linkCounts.broken} broken, ${input.linkCounts.retargeted} redirected, ${input.linkCounts.removed} removed, ${input.linkCounts.canvases} canvases` : ""}`,
+    `Parallel Git commands: ${settings.parallelGit}`,
+    `Archived projects: ${settings.archived.length} (${settings.archived.filter((a) => a.removed).length} with files removed)`,
     `Folders (${settings.folders.length}):`,
   ];
   for (const f of settings.folders) {

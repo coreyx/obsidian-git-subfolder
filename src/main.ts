@@ -4,6 +4,7 @@ import { DEFAULT_SETTINGS, normalizeSettings, type PluginSettings } from "./sett
 import { Actions, type Openers } from "./ui/actions";
 import { LinkWatcher } from "./ui/links";
 import { OutboundMonitor } from "./ui/outbound";
+import { refreshArchiveNotes } from "./core/archiveProject";
 import { FolderSwitcher } from "./ui/switcher";
 import { FolderPicker } from "./ui/folderPicker";
 import { GitSubfolderSettingTab } from "./ui/settingsTab";
@@ -66,6 +67,8 @@ export default class GitSubfolderPlugin extends Plugin implements Openers {
       void this.core.init().then(() => {
         this.core.store.startAutoFetch();
         this.updateStatusBar();
+        // A server added since the last run may give an archived project's remote links it did not have.
+        void refreshArchiveNotes(this.core).catch(() => undefined);
       });
     });
   }
@@ -147,6 +150,14 @@ export default class GitSubfolderPlugin extends Plugin implements Openers {
     });
     cmd("refresh", "Refresh the status of all folders", () => this.core.store.refresh());
     cmd("copy-diagnostics", "Copy diagnostics", async () => { await navigator.clipboard.writeText(this.core.diagnostics()); new Notice("Diagnostics copied."); });
+    cmd("restore-archived", "Restore archived project…", async () => {
+      const list = this.prefs.archived;
+      if (list.length === 0) { new Notice("There are no archived projects."); return; }
+      new FolderPicker(this.app, list.map((a) => a.folder.path), (p) => {
+        const rec = this.prefs.archived.find((a) => a.folder.path === p);
+        if (rec) void this.actions.restore(rec);
+      }).open();
+    });
     cmd("switch-folder", "Switch folder…", async () => {
       const snaps = this.core.store.all();
       if (snaps.length === 0) { this.openSetup(); return; }

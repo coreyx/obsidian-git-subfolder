@@ -30,6 +30,12 @@ describe("renderArchiveNote (TASK-9)", () => {
     expect(text).not.toContain("Pull requests");
   });
 
+  it("does not write out a remote that is a folder on this computer", () => {
+    const text = renderArchiveNote(rec({ remoteUrl: "/home/someone/remotes/demo.git" }), none);
+    expect(text).toContain("a repository on this computer");
+    expect(text).not.toContain("someone");
+  });
+
   it("says so when there was no remote, and when the files were kept", () => {
     const text = renderArchiveNote(rec({ remoteUrl: undefined, removed: false }), none);
     expect(text).toContain("none was set");

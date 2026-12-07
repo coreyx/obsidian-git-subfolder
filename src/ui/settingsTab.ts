@@ -1,4 +1,5 @@
 import { Notice, PluginSettingTab, SecretComponent, Setting, type App } from "obsidian";
+import { refreshArchiveNotes } from "../core/archiveProject";
 import { normalizeHostName, normalizeWebUrl, validateHostEntry } from "../core/hosts";
 import type { HostKind } from "../settings";
 import type GitSubfolderPlugin from "../main";
@@ -98,6 +99,7 @@ export class GitSubfolderSettingTab extends PluginSettingTab {
       row.addExtraButton((b) => b.setIcon("trash").setTooltip(`Remove ${h.host}`).onClick(async () => {
         s.customHosts = s.customHosts.filter((x) => x.host !== h.host);
         await save();
+        await refreshArchiveNotes(this.plugin.core);
         this.display();
       }));
     }
@@ -114,6 +116,7 @@ export class GitSubfolderSettingTab extends PluginSettingTab {
         const webUrl = draft.webUrl.trim() ? normalizeWebUrl(draft.webUrl) : undefined;
         s.customHosts.push({ host: normalizeHostName(draft.host)!, kind: draft.kind, ...(webUrl ? { webUrl } : {}) });
         await save();
+        await refreshArchiveNotes(this.plugin.core);
         this.display();
       }));
   }

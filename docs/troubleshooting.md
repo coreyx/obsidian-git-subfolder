@@ -28,6 +28,14 @@ That is a partial folder (the "Only: …" note on its branch line). Use **Change
 
 Sync pulls the whole branch, as Git does, so the first number counts every waiting commit. The number in brackets counts those that touch what you included, which is what the Incoming list shows.
 
+## Archive will not remove the files
+
+Removing a project's files from the vault is offered only when nothing would be lost, and the Archive dialog lists what stands in the way: uncommitted changes, commits that are not on the remote, stashed changes, no remote, or a remote that did not answer. Fix the first one it names and open **Archive…** again. A submodule or subtree can only be archived with its files kept. You can always choose **Keep the files here**.
+
+## Restore says the folder has other files
+
+A removed project's folder now holds only its note. If you have put other files in it since, the plugin will not clone over them. Move them out of the way and restore again.
+
 ## A lock file is in the way
 
 The plugin never deletes a lock file. If `index.lock` exists, it waits briefly and then tells you. Check that no other Git program, such as your backup tool, is running, then remove the lock yourself if it is stale.

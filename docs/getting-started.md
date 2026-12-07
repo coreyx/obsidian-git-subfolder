@@ -38,6 +38,14 @@ If you only want some of a repository, such as `docs/` from a code repository, t
 - Later, use **Change included folders…** in the "…" menu. It refuses to hide a folder that has uncommitted changes, so nothing disappears from view.
 - A repository you already set up with Git's sparse checkout is recognized automatically.
 
+## Working with many folders
+
+- **Switch folder…** in the command palette searches your folders by name and shows each one's state. Folders with a problem, changes to commit or push come first, then those with new remote commits.
+- Under *Settings > Git Subfolder > Syncing*, **Parallel Git commands** limits how many Git commands run at once. The default (6) suits most machines.
+- To put a project away, use **Archive…** in the "…" menu. Choose **Keep the files here** to stop managing the folder, or **Remove from the vault** to copy it to the backup folder, delete it and leave a note with its remote links. Removal is offered only when nothing would be lost; the dialog lists what to fix first.
+- Archived projects are under **Archived** in the view. **Restore** puts a kept folder back in the list, or clones a removed one again to the same place. The command **Restore archived project…** does the same from the palette.
+- The note's generated section sits between two comment lines. Write anything you like outside them; the plugin only rewrites what is between them.
+
 ## 5. Optional extras
 
 Turn these on under *Settings > Git Subfolder* when you want them: checking remotes every few minutes, a notice when the remote has new commits, automatic pulls when it is safe, open pull requests, and the link checks described in [Links and sharing](links.md). The full list is in the [settings reference](settings.md).

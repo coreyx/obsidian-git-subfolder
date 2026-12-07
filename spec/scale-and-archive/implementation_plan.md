@@ -58,7 +58,7 @@ None at this time beyond the assumptions above.
 - [x] **TASK-11:** Archived records and stub notes survive a restart; a stub note is refreshed when the remote's address changes in settings or on restore; diagnostics counts archived projects.
 
 #### [MODIFY] `README.md`, `docs/`, `CHANGELOG.md`
-- [ ] **TASK-12:** Document the 50-folder target, the parallel-commands setting, archiving, restoring and the stub note; add the walkthrough.
+- [x] **TASK-12:** Document the 50-folder target, the parallel-commands setting, archiving, restoring and the stub note; add the walkthrough.
 
 ## Verification Plan
 

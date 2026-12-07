@@ -51,12 +51,18 @@ If you share a managed folder (with a teammate, an AI agent or another machine),
 
 When you only want some of a repository in your vault, such as the `docs/` folder and `README.md` of a code repository, choose **Include only part of the repository** in the setup wizard (Independent folders cloned from a remote address). Name the folders and files you want, one per line; only those are written to the folder, and the rest of the repository stays out of your vault. The SpecDevShip folders (`spec`, `analysis`, `investigations`, `pre-production`) can come along automatically, including ones the repository only gets later. Files keep their place in the repository, so `docs/a.md` is at `<folder>/docs/a.md`. The Incoming list, latest commits and link checks look only at what you included, **Sync** still pulls the whole branch, and **Change included folders…** in the "…" menu adds or removes entries later. See [Getting started](docs/getting-started.md#including-only-part-of-a-repository).
 
+## Many projects, and archiving
+
+The plugin is designed to keep about 50 active folders responsive. A global limit on how many Git commands run at once (*Parallel Git commands*, 6 by default) keeps a long list from starting hundreds of processes together, an edit in one folder re-reads only that folder, and automatic checks of the remotes run a few at a time, spread out, with the folder checked longest ago first. **Switch folder…** (command palette) searches your folders and shows each one's state, with the ones that need attention first, and the folder list in the view is ordered the same way.
+
+For projects you are not working on, choose **Archive…** in the "…" menu. You can **keep the files** where they are and stop managing the folder, or **remove them from the vault**: the folder is copied to your backup folder, deleted, and replaced by a note named like the folder (`Folder/Folder.md`) that links to the remote, branch, last commit and pull requests. Removal is offered only for independent folders, and only when nothing would be lost: no uncommitted changes, no unpushed commits, no stashes, and a remote that answers. Archived projects are listed under **Archived** in the view and cost nothing; **Restore** (or the command **Restore archived project…**) lists a kept folder again, or clones a removed one to the same place with the same included folders. The plugin rewrites only the marked section of the note, so text you add around it is kept.
+
 ## Settings at a glance
 
 Under *Settings > Git Subfolder*. The [settings reference](docs/settings.md) has defaults and details.
 
 - **Git:** Git executable.
-- **Syncing:** check for new changes every N minutes (5), notify on new commits (on), pull automatically when safe (off), update the submodule pointer after syncing (off), merge or fast-forward only when pulling.
+- **Syncing:** check for new changes every N minutes (5), notify on new commits (on), pull automatically when safe (off), update the submodule pointer after syncing (off), merge or fast-forward only when pulling, parallel Git commands (6).
 - **Working in a folder:** commit message template, confirm before discarding (on), refresh interval, Terminal program, status-bar item (off).
 - **Links in your notes:** check links after a pull (on), fix links in the folder too (off), fix links automatically after a pull (off), warn about links that leave a managed folder (off).
 - **Remote links and pull requests:** show open pull requests (off), GitHub CLI path, self-hosted servers.
@@ -92,6 +98,7 @@ Nothing is required of obsidian-git, and this plugin never changes it. If it is 
 - Subtree operations need `git subtree`, which a few minimal Git installs lack. Other modes still work.
 - Credentials come from your Git credential helper or SSH agent. The plugin never prompts and never stores them; a subtree remote address containing a password is rejected, and passwords are hidden from logs and diagnostics.
 - Link repair and the outbound warning cover wikilinks and Markdown links in any link format. The repair was tested with Markdown links in the relative format and wikilinks in the shortest format; other combinations follow your vault's settings but have had less testing. Frontmatter links and Canvas files are listed but never repaired, and a rename Git does not detect (a moved note that was also heavily edited) is reported, not repaired.
+- About 50 active folders is the design target. More still works, but each refresh and check takes longer; archive the projects you are not working on. Removing an archived project's files is for independent folders only, and a restore needs its remote to be reachable. Ignored files are in the backup copy, not in a restore.
 - A partial folder is Independent only: a subtree always takes the whole remote, and a submodule's pointer covers the whole repository. Getting a repository's subfolder at the top of a vault folder (so `docs/a.md` becomes `<folder>/a.md`) is not supported; that needs `git subtree split`.
 - `git subtree push` can be slow on a large history. It shows progress and can be cancelled.
 

@@ -17,6 +17,7 @@ Every setting is under *Settings > Git Subfolder*. Changes save immediately. Whe
 | Pull automatically when it is safe | off | Only for folders with no uncommitted changes where the pull can fast-forward. |
 | Update the submodule pointer after syncing | off | Records the new commit in the vault repository for that folder only. |
 | When pulling | Merge | Merge or Fast-forward only. Rebase is deliberately not offered. |
+| Parallel Git commands | 6 | Most Git commands running at once across all folders, from 1 to 16. Lower it if Obsidian slows down with many folders. |
 
 ## Working in a folder
 
@@ -24,7 +25,7 @@ Every setting is under *Settings > Git Subfolder*. Changes save immediately. Whe
 |---|---|---|
 | Commit message template | `update {{folder}} ({{count}} files) {{date}}` | Placeholders: `{{folder}}`, `{{count}}`, `{{date}}`. |
 | Confirm before discarding changes | on | Asks before risky actions. |
-| Refresh status every | 60 seconds | Catches changes made outside Obsidian. Takes effect after restarting Obsidian. |
+| Refresh status every | 60 seconds | Catches changes made outside Obsidian by re-reading the folders read longest ago, a batch at a time. A change inside a folder re-reads that folder straight away. Takes effect after restarting Obsidian. |
 | Terminal program | empty (automatic) | Used by *Open in terminal*. A program you set is started with the folder as its working directory and nothing else. |
 | Show a status-bar item | off | Shows the active folder's state; click it to sync. |
 

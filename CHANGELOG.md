@@ -4,6 +4,11 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added
+- Built for about 50 active folders: a global limit on running Git commands (setting *Parallel Git commands*, 6), an edit re-reads only its own folder, the slow refresh reads the folders read longest ago first, and automatic checks of remotes run a few at a time with a pause between them and no overlapping rounds.
+- **Switch folder…** command with each folder's state, and state markers in the folder list with folders that need attention first.
+- **Archive…**: stop managing a project and keep its files, or (independent folders, when nothing would be lost) copy it to the backup folder, remove it from the vault and leave a note with links to its remote, branch, last commit and pull requests. Archived projects are listed in the view, restored with **Restore** or **Restore archived project…**, and the note's generated section is kept current without touching text you add around it.
+
 ## [0.1.0-beta.8] - 2026-12-07
 
 ### Fixed

@@ -42,16 +42,16 @@ None at this time beyond the assumptions above.
 - [x] **TASK-5:** A "Switch folder…" command (fuzzy search over folder paths, each row showing its state and counts) and a state marker on each entry of the folder dropdown, with folders that need attention first.
 
 #### [NEW] `tests/scale.test.ts`
-- [ ] **TASK-6:** A benchmark, run only with `BENCH=1`, that creates 50 and 200 real repositories and records refresh time, fetch-round time and the most Git processes running at once, before and after. Normal test runs include a smaller test that proves the limit holds (never more than the limit at once) and that an edit refreshes one folder.
+- [x] **TASK-6:** A benchmark, run only with `BENCH=1`, that creates 50 and 200 real repositories and records refresh time, fetch-round time and the most Git processes running at once, before and after. Normal test runs include a smaller test that proves the limit holds (never more than the limit at once) and that an edit refreshes one folder.
 
 ### Archive (the second half)
 
 #### [NEW] `src/core/archiveProject.ts`
-- [ ] **TASK-7:** `ArchivedProject` records in settings (`archived: []`): id, vault path, mode, redacted remote address, branch, last commit, included paths for a partial folder, archived date, and whether the files were removed. `archivePreflight` refuses removal for anything but an independent folder, and when there are uncommitted changes, unpushed commits, a conflict or an unreachable remote, naming what to fix.
-- [ ] **TASK-8:** `archiveProject`: stop managing the folder; for "Remove from vault", copy it to the backup folder with the existing archive helper, delete it, and write the stub note. `restoreProject` re-adds a kept folder, or clones a removed one again to the same path (honouring the included paths) and replaces the stub note with the folder note.
+- [x] **TASK-7:** `ArchivedProject` records in settings (`archived: []`): id, vault path, mode, redacted remote address, branch, last commit, included paths for a partial folder, archived date, and whether the files were removed. `archivePreflight` refuses removal for anything but an independent folder, and when there are uncommitted changes, unpushed commits, a conflict or an unreachable remote, naming what to fix.
+- [x] **TASK-8:** `archiveProject`: stop managing the folder; for "Remove from vault", copy it to the backup folder with the existing archive helper, delete it, and write the stub note. `restoreProject` re-adds a kept folder, or clones a removed one again to the same path (honouring the included paths) and replaces the stub note with the folder note.
 
 #### [NEW] `src/core/archiveNote.ts`
-- [ ] **TASK-9:** `renderArchiveNote` builds the marked section: the remote and branch as links, the last commit, a link to open pull requests where the host has them, the archive date and how to restore. `applyArchiveNote(existing, section)` replaces only the marked section and leaves the rest of the note as written.
+- [x] **TASK-9:** `renderArchiveNote` builds the marked section: the remote and branch as links, the last commit, a link to open pull requests where the host has them, the archive date and how to restore. `applyArchiveNote(existing, section)` replaces only the marked section and leaves the rest of the note as written.
 
 #### [MODIFY] `src/ui/view.ts`, `src/ui/actions.ts`, `src/main.ts`
 - [ ] **TASK-10:** "Archive…" in the "…" menu opens a dialog that asks keep-or-remove (remove only when allowed, with the preflight problems shown), then confirms. An "Archived (N)" section lists archived projects with their remote links and "Restore". Archived folders are skipped by refresh, fetch, Sync all, the link monitors and the status bar. A "Restore archived project…" command is added.

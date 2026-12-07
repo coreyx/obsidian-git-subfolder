@@ -69,6 +69,27 @@ export interface LinkFixRecord {
   changes: { source: string; original: string; replacement: string; start: number }[];
 }
 
+/**
+ * A project the user put away. It holds what is needed to point at its remote
+ * resources and to bring it back; never credentials or local paths.
+ */
+export interface ArchivedProject {
+  /** The folder as it was listed, so restoring puts back the same entry (id, mode, records). */
+  folder: ManagedFolder;
+  /** True when the files were deleted from the vault; false when they were left in place. */
+  removed: boolean;
+  /** The remote's address without credentials. */
+  remoteUrl?: string;
+  /** The branch that was checked out. */
+  branch?: string;
+  /** The latest commit when it was archived. */
+  last?: { sha: string; subject: string; time: number };
+  /** For a partial folder: what to include again on restore. */
+  sparse?: { paths: string[]; partial: boolean; specdevship: boolean };
+  /** When it was archived, as an ISO date. */
+  archivedAt: string;
+}
+
 export interface PluginSettings {
   schemaVersion: number;
   /** Path to the git executable; empty means find it. */
@@ -111,6 +132,8 @@ export interface PluginSettings {
   /** The last link repair, kept so it can be undone. Link text and note paths only, never note contents. */
   lastLinkFix?: LinkFixRecord;
   folders: ManagedFolder[];
+  /** Projects put away with "Archive…". They cost nothing until restored. */
+  archived: ArchivedProject[];
 }
 
 /** Current settings schema; bump when stored data changes shape. */
@@ -140,6 +163,7 @@ export const DEFAULT_SETTINGS: PluginSettings = {
   fixLinksAutomatically: false,
   customHosts: [],
   folders: [],
+  archived: [],
 };
 
 /** True for a plain object. */
@@ -167,6 +191,29 @@ function normalizeFolder(raw: unknown): ManagedFolder | null {
   }
   if (raw.ignoreOutbound === true) folder.ignoreOutbound = true;
   return folder;
+}
+
+/** Keeps archived projects that are well formed and not also in the active list. */
+function normalizeArchived(raw: unknown, activeIds: ReadonlySet<string>): ArchivedProject[] {
+  const out: ArchivedProject[] = [];
+  const seen = new Set<string>();
+  for (const a of Array.isArray(raw) ? raw : []) {
+    if (!isObject(a) || typeof a.archivedAt !== "string") continue;
+    const folder = normalizeFolder(a.folder);
+    if (!folder || seen.has(folder.id) || activeIds.has(folder.id)) continue;
+    seen.add(folder.id);
+    const item: ArchivedProject = { folder, removed: a.removed === true, archivedAt: a.archivedAt };
+    if (typeof a.remoteUrl === "string") item.remoteUrl = a.remoteUrl;
+    if (typeof a.branch === "string") item.branch = a.branch;
+    if (isObject(a.last) && typeof a.last.sha === "string" && typeof a.last.subject === "string" && typeof a.last.time === "number") {
+      item.last = { sha: a.last.sha, subject: a.last.subject, time: a.last.time };
+    }
+    if (isObject(a.sparse) && Array.isArray(a.sparse.paths) && a.sparse.paths.every((p) => typeof p === "string")) {
+      item.sparse = { paths: a.sparse.paths as string[], partial: a.sparse.partial !== false, specdevship: a.sparse.specdevship === true };
+    }
+    out.push(item);
+  }
+  return out;
 }
 
 /** Validates one stored server entry; returns `null` for anything malformed. */
@@ -201,7 +248,7 @@ function normalizeLinkFix(raw: unknown): LinkFixRecord | undefined {
 
 export function normalizeSettings(raw: unknown): PluginSettings {
   const d = DEFAULT_SETTINGS;
-  if (!isObject(raw)) return { ...d, folders: [] };
+  if (!isObject(raw)) return { ...d, folders: [], archived: [] };
   const str = (v: unknown): boolean => typeof v === "string";
   const num = (v: unknown): boolean => typeof v === "number" && Number.isFinite(v) && v >= 0;
   const bool = (v: unknown): boolean => typeof v === "boolean";
@@ -248,5 +295,6 @@ export function normalizeSettings(raw: unknown): PluginSettings {
     customHosts,
     ...(lastLinkFix ? { lastLinkFix } : {}),
     folders,
+    archived: normalizeArchived(raw.archived, new Set(folders.map((f) => f.id))),
   };
 }

@@ -486,6 +486,24 @@ export class NestedRepo {
     return { added, removed };
   }
 
+  /** How many commits on local branches exist on no remote branch, as of the last fetch. */
+  async unpublishedCommits(): Promise<number> {
+    const r = await this.read(["rev-list", "--count", "--branches", "--not", "--remotes"], { allowFailure: true });
+    return r.code === 0 ? Number(r.stdout.trim()) || 0 : 0;
+  }
+
+  /** How many stashed changes the repository holds; they would be lost if the folder were deleted. */
+  async stashCount(): Promise<number> {
+    const r = await this.read(["stash", "list"], { allowFailure: true });
+    return r.code === 0 ? r.stdout.split("\n").filter(Boolean).length : 0;
+  }
+
+  /** Whether the named remote answers right now. Reads from the network; nothing is changed. */
+  async remoteReachable(name: string, signal?: AbortSignal): Promise<boolean> {
+    const r = await this.read(["ls-remote", "--exit-code", "--heads", name], { signal, allowFailure: true });
+    return r.code === 0 || r.code === 2;
+  }
+
   /** Adds a remote. The URL must not contain credentials. */
   async addRemote(name: string, url: string): Promise<void> {
     await this.write(["remote", "add", name, url]);

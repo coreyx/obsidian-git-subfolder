@@ -97,6 +97,20 @@ export class FolderRegistry {
     return folder;
   }
 
+  /**
+   * Puts a folder back in the list exactly as it was (same id, mode and records), for restoring an archived project.
+   * @throws Error with a user-readable message when the path is no longer allowed or the id is taken.
+   */
+  async restore(folder: ManagedFolder): Promise<ManagedFolder> {
+    const reason = rejectionFor(folder.path, this.settings.folders, this.configDir);
+    if (reason) throw new Error(reason);
+    if (this.get(folder.id)) throw new Error("That folder is already in the list.");
+    const copy: ManagedFolder = { ...folder };
+    this.settings.folders.push(copy);
+    await this.save();
+    return copy;
+  }
+
   /** Removes a folder from the list only; no Git state is changed. */
   async remove(id: string): Promise<void> {
     const i = this.settings.folders.findIndex((f) => f.id === id);

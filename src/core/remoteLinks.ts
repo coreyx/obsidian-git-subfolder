@@ -166,3 +166,13 @@ export function pullUrlFor(r: ParsedRemote, n: number): string | undefined {
     case "forgejo": return `${repoBase(r)}/pulls/${n}`;
   }
 }
+
+/** Web address of the list of open pull requests (merge requests on GitLab). */
+export function pullsListUrlFor(r: ParsedRemote): string {
+  switch (r.kind) {
+    case "github": return `${repoBase(r)}/pulls`;
+    case "gitlab": return `${repoBase(r)}/-/merge_requests`;
+    case "bitbucket": return `${repoBase(r)}/pull-requests`;
+    case "forgejo": return `${repoBase(r)}/pulls`;
+  }
+}

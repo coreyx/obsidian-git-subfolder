@@ -34,8 +34,8 @@ None at this time beyond the assumptions above.
 - [x] **TASK-1:** Add a global limit on running Git processes (default 6, setting "Parallel Git commands", range 1–16). Commands wait their turn in order; cancel and timeout still work while waiting. The per-repository queue is unchanged.
 
 #### [MODIFY] `src/main.ts`, `src/core/store.ts`
-- [ ] **TASK-2:** Refresh only the folder that changed. A create, modify, delete or rename event refreshes `registry.containing(path)`, debounced per folder, instead of every folder.
-- [ ] **TASK-3:** The slow timer refreshes folders one batch at a time, the least recently read first, skipping any read within the last interval, instead of all at once.
+- [x] **TASK-2:** Refresh only the folder that changed. A create, modify, delete or rename event refreshes `registry.containing(path)`, debounced per folder, instead of every folder.
+- [x] **TASK-3:** The slow timer refreshes folders one batch at a time, the least recently read first, skipping any read within the last interval, instead of all at once.
 - [ ] **TASK-4:** Auto-fetch runs three folders at a time, at most two per server, starts each after a small random delay, does not start a round while the previous one is still running, and fetches the least recently fetched first. A round's notifications and safe auto-pulls are unchanged.
 
 #### [NEW] `src/ui/switcher.ts` and [MODIFY] `src/ui/view.ts`

@@ -169,17 +169,38 @@ export default class GitSubfolderPlugin extends Plugin implements Openers {
 
   /** Refreshes after vault changes (debounced) and on a slow timer for changes made outside Obsidian. */
   private registerRefresh(): void {
-    const refresh = debounce(() => { if (!this.core.busy) void this.core.store.refresh().then(() => this.updateStatusBar()); }, 1500, true);
-    const touches = (path: string): boolean => this.core.registry.containing(path) !== undefined;
-    this.registerEvent(this.app.vault.on("create", (f) => { if (touches(f.path)) refresh(); }));
-    this.registerEvent(this.app.vault.on("modify", (f) => { if (touches(f.path)) refresh(); }));
-    this.registerEvent(this.app.vault.on("delete", (f) => { if (touches(f.path)) refresh(); }));
+    // Only the folders that changed are read again: with many folders, re-reading all of them
+    // after every edit would start a flood of Git processes.
+    const changed = new Set<string>();
+    const flush = debounce(() => {
+      const ids = [...changed];
+      changed.clear();
+      if (!this.core.busy && ids.length > 0) void this.core.store.refreshSome(ids).then(() => this.updateStatusBar());
+    }, 1500, true);
+    const note = (path: string): void => {
+      const folder = this.core.registry.containing(path);
+      if (!folder) return;
+      changed.add(folder.id);
+      flush();
+    };
+    this.registerEvent(this.app.vault.on("create", (f) => note(f.path)));
+    this.registerEvent(this.app.vault.on("modify", (f) => note(f.path)));
+    this.registerEvent(this.app.vault.on("delete", (f) => note(f.path)));
     this.registerEvent(this.app.vault.on("rename", (f, old) => {
-      void this.core.registry.handleRename(old, f.path).then((moved) => { if (moved) refresh(); });
-      if (touches(f.path)) refresh();
+      // A moved folder changes the list itself, so everything is read once more.
+      void this.core.registry.handleRename(old, f.path).then((moved) => { if (moved) void this.core.store.refresh().then(() => this.updateStatusBar()); });
+      note(f.path);
+      note(old);
     }));
     const seconds = this.prefs.refreshSeconds;
-    if (seconds > 0) this.registerInterval(window.setInterval(() => { if (!this.core.busy) void this.core.store.refresh().then(() => this.updateStatusBar()); }, seconds * 1000));
+    if (seconds > 0) {
+      // Each tick reads the folders read longest ago, skipping any read within the last interval.
+      this.registerInterval(window.setInterval(() => {
+        if (this.core.busy) return;
+        const batch = Math.max(10, Math.ceil(this.core.registry.list().length / 3));
+        void this.core.store.refreshStale(seconds * 500, batch).then(() => this.updateStatusBar());
+      }, seconds * 1000));
+    }
     this.register(this.core.store.subscribe(() => this.updateStatusBar()));
   }
 

@@ -325,6 +325,32 @@ export class FolderStore {
     this.emit();
   }
 
+  /**
+   * Re-reads only the folders with these ids, then tells listeners once. This is what a
+   * change inside one folder uses, so editing a note never re-reads every other folder.
+   */
+  async refreshSome(ids: Iterable<string>): Promise<void> {
+    const wanted = new Set(ids);
+    await Promise.all(this.deps.registry.list().filter((f) => wanted.has(f.id)).map((f) => this.refreshOne(f)));
+    this.emit();
+  }
+
+  /**
+   * Re-reads the folders that have gone longest without it, up to `batch` of them, skipping any
+   * read within `minAgeMs`. The slow timer uses this to catch changes made outside Obsidian
+   * without reading every folder each time.
+   * @returns how many folders were read.
+   */
+  async refreshStale(minAgeMs: number, batch: number, now: number = Date.now()): Promise<number> {
+    const due = this.deps.registry.list()
+      .map((f) => ({ f, at: this.snapshots.get(f.id)?.refreshedAt ?? 0 }))
+      .filter((x) => now - x.at >= minAgeMs)
+      .sort((a, b) => a.at - b.at)
+      .slice(0, Math.max(1, batch));
+    if (due.length > 0) await this.refreshSome(due.map((x) => x.f.id));
+    return due.length;
+  }
+
   private async refreshOne(folder: ManagedFolder): Promise<void> {
     const previous = this.snapshots.get(folder.id);
     const snap: FolderSnapshot = { id: folder.id, folder, state: { kind: "not-applicable", reasons: [], warnings: [] }, behind: 0, ahead: 0, busy: previous?.busy };

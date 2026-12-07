@@ -566,3 +566,34 @@ describe("a partial folder (partial-repository-folders TASK-7)", () => {
     expect(w.store.snapshot(w.folders.Whole!.id)!.behindIncluded).toBeUndefined();
   });
 });
+
+describe("refreshing only some folders (scale-and-archive TASK-2, TASK-3)", () => {
+  const wait = (ms = 8): Promise<void> => new Promise((r) => setTimeout(r, ms));
+
+  it("refreshSome reads the named folders and leaves the others alone", async () => {
+    const v = await vaultWith(["alpha", "beta", "gamma"]);
+    const before = Object.fromEntries(Object.entries(v.folders).map(([n, f]) => [n, v.store.snapshot(f.id)!.refreshedAt]));
+    await wait();
+    let heard = 0;
+    v.store.subscribe(() => heard++);
+    await v.store.refreshSome([v.folders.beta!.id]);
+    expect(v.store.snapshot(v.folders.beta!.id)!.refreshedAt).toBeGreaterThan(before.beta!);
+    expect(v.store.snapshot(v.folders.alpha!.id)!.refreshedAt).toBe(before.alpha);
+    expect(v.store.snapshot(v.folders.gamma!.id)!.refreshedAt).toBe(before.gamma);
+    expect(heard).toBe(1);
+  });
+
+  it("refreshStale reads the longest-unread folders first, up to the batch, and skips recent ones", async () => {
+    const v = await vaultWith(["alpha", "beta", "gamma"]);
+    const at = (n: string): number => v.store.snapshot(v.folders[n]!.id)!.refreshedAt!;
+    await wait();
+    await v.store.refreshSome([v.folders.alpha!.id]);
+    const oldest = ["beta", "gamma"].sort((a, b) => at(a) - at(b))[0]!;
+    const stamp = at(oldest);
+    await wait();
+    expect(await v.store.refreshStale(60_000, 5)).toBe(0);
+    expect(await v.store.refreshStale(0, 1, Date.now() + 1000)).toBe(1);
+    expect(at(oldest)).toBeGreaterThan(stamp);
+    expect(await v.store.refreshStale(0, 10, Date.now() + 1000)).toBe(3);
+  });
+});

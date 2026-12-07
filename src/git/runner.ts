@@ -1,5 +1,6 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { GitError, classifyStderr, explain } from "./errors";
+import { Limiter } from "./limiter";
 import { CommandLog, type CommandTarget } from "./log";
 
 /** Options for a single Git invocation. */
@@ -64,6 +65,8 @@ export interface RunnerConfig {
   log: CommandLog;
   /** Base environment, defaulting to `process.env`. Tests inject isolation here. */
   baseEnv?: NodeJS.ProcessEnv;
+  /** Most Git processes running at once across every folder. Default 6. */
+  maxParallel?: number;
 }
 
 const MAX_BUFFER = 64 * 1024 * 1024;
@@ -74,8 +77,22 @@ const MAX_BUFFER = 64 * 1024 * 1024;
  * error classification are uniform.
  */
 export class GitRunner {
+  private readonly limiter: Limiter;
+
   /** @param config Shared executable path, log and base environment. */
-  constructor(private config: RunnerConfig) {}
+  constructor(private config: RunnerConfig) {
+    this.limiter = new Limiter(config.maxParallel ?? 6);
+  }
+
+  /** Changes how many Git processes may run at once. */
+  setMaxParallel(max: number): void {
+    this.limiter.setMax(max);
+  }
+
+  /** How many Git processes are running now; used by tests and the benchmark. */
+  get activeCount(): number {
+    return this.limiter.active;
+  }
 
   /** Updates the executable path after the user changes the setting. */
   setGitPath(gitPath: string): void {
@@ -92,6 +109,16 @@ export class GitRunner {
    * @throws GitError on a non-zero exit (unless `allowFailure`), timeout, cancellation or spawn failure.
    */
   async run(options: RunOptions): Promise<RunResult> {
+    // Waiting for a slot does not count against the command's own timeout, which starts at spawn.
+    try {
+      return await this.limiter.run(() => this.execute(options), options.signal);
+    } catch (e) {
+      if (!(e instanceof GitError) && options.signal?.aborted) throw new GitError("Cancelled", explain("Cancelled"), "", options.args);
+      throw e;
+    }
+  }
+
+  private async execute(options: RunOptions): Promise<RunResult> {
     const started = Date.now();
     const args = [
       ...(options.readOnly ? ["--no-optional-locks"] : []),

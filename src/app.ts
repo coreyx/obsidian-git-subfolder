@@ -52,7 +52,7 @@ export class Core {
 
   /** @param host Vault location, settings and callbacks. */
   constructor(readonly host: CoreHost, storeOverrides: Partial<StoreDeps> = {}) {
-    this.runner = new GitRunner({ gitPath: host.settings.gitPath || "git", log: this.log });
+    this.runner = new GitRunner({ gitPath: host.settings.gitPath || "git", log: this.log, maxParallel: host.settings.parallelGit });
     this.registry = new FolderRegistry(host.settings, () => host.save(), host.configDir);
     this.store = new FolderStore({
       runner: this.runner, queue: this.queue, getEnv: () => this.env, settings: host.settings, registry: this.registry,
@@ -114,6 +114,7 @@ export class Core {
   /** Re-reads the environment (after settings change, or after a plan created a repository). */
   async redetect(): Promise<void> {
     this.runner.setGitPath(this.host.settings.gitPath || "git");
+    this.runner.setMaxParallel(this.host.settings.parallelGit);
     this.env = await detectEnvironment({ runner: this.runner, vaultAbs: this.host.vaultAbs, configuredGitPath: this.host.settings.gitPath });
     this.ogit = await probeObsidianGit(this.host.ogit);
   }

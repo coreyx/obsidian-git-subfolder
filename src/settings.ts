@@ -96,6 +96,8 @@ export interface PluginSettings {
   ghPath: string;
   /** Program that opens a terminal in a folder; empty means choose one for the system. */
   terminalPath: string;
+  /** Most Git commands running at once across every folder (1 to 16). */
+  parallelGit: number;
   /** After a pull that moves files, look for links in the vault that it broke (read-only). */
   checkLinksAfterPull: boolean;
   /** Offer to fix, and fix, links inside the managed folder as well as outside it. */
@@ -131,6 +133,7 @@ export const DEFAULT_SETTINGS: PluginSettings = {
   showPullRequests: false,
   ghPath: "",
   terminalPath: "",
+  parallelGit: 6,
   checkLinksAfterPull: true,
   fixLinksInFolder: false,
   warnOutboundLinks: false,
@@ -237,6 +240,7 @@ export function normalizeSettings(raw: unknown): PluginSettings {
     showPullRequests: pick(raw.showPullRequests, d.showPullRequests, bool),
     ghPath: pick(raw.ghPath, d.ghPath, str),
     terminalPath: pick(raw.terminalPath, d.terminalPath, str),
+    parallelGit: pick(raw.parallelGit, d.parallelGit, (v) => typeof v === "number" && Number.isInteger(v) && v >= 1 && v <= 16),
     checkLinksAfterPull: pick(raw.checkLinksAfterPull, d.checkLinksAfterPull, bool),
     fixLinksInFolder: pick(raw.fixLinksInFolder, d.fixLinksInFolder, bool),
     warnOutboundLinks: pick(raw.warnOutboundLinks, d.warnOutboundLinks, bool),

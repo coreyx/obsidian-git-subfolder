@@ -39,6 +39,9 @@ export class GitSubfolderSettingTab extends PluginSettingTab {
     new Setting(el).setName("When pulling").setDesc("Rebase is deliberately not offered.")
       .addDropdown((d) => d.addOptions({ merge: "Merge", "ff-only": "Fast-forward only" }).setValue(s.pullStrategy).onChange(async (v) => { s.pullStrategy = v as typeof s.pullStrategy; await save(); }));
 
+    new Setting(el).setName("Parallel Git commands").setDesc("Most Git commands running at once across all folders, from 1 to 16. Lower it if Obsidian slows down with many folders. Applies the next time folders are read.")
+      .addText((t) => t.setValue(String(s.parallelGit)).onChange(async (v) => { const n = Number(v); if (Number.isInteger(n) && n >= 1 && n <= 16) { s.parallelGit = n; this.plugin.core.runner.setMaxParallel(n); await save(); } }));
+
     new Setting(el).setName("Working in a folder").setHeading();
     new Setting(el).setName("Commit message template").setDesc("Placeholders: {{folder}}, {{count}}, {{date}}.")
       .addText((t) => t.setValue(s.commitTemplate).onChange(async (v) => { s.commitTemplate = v; await save(); }));
